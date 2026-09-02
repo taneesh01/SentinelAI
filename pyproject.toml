@@ -8,6 +8,8 @@ dependencies = [
     "uvicorn[standard]>=0.30",
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
+    "langgraph==1.2.11",
+    "langchain-core==1.6.1",
 ]
 
 [project.optional-dependencies]
