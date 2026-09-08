@@ -36,6 +36,7 @@ misconfig patterns.
 ## Phase 4 — Deterministic Security Tools
 **Build:** URL analyzer (entropy, redirects, domain age), DNS/SSL inspector, HTTP header auditor.
 Tools run isolated, with timeouts.
+MX/SPF observation via dnspython was implemented and verified working (dnspython==2.8.0, bool|None schema, timeout-safe), then reverted by decision to keep Phase 4 dependency-free — deferred to a future standalone phase with proper dependency sign-off.
 **Proof gate:** tests against recorded fixtures or live safe targets; demonstrate a timeout is
 caught and doesn't crash the graph.
 
