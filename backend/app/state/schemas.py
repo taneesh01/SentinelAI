@@ -61,6 +61,13 @@ class SynthesisReport(BaseModel):
     overall_status: str = Field(description="Status of the synthesis")
     findings_count: int = Field(ge=0, description="Total number of collected specialist findings")
     highest_severity: FindingSeverity = Field(default="info", description="Highest severity among all findings")
+    # Phase 6 additions — all have defaults for backward compatibility
+    risk_score: float = Field(default=0.0, ge=0.0, le=100.0, description="Deterministic composite risk score")
+    risk_level: Literal["low", "medium", "high", "critical"] = Field(
+        default="low", description="Categorical risk level from deterministic scoring"
+    )
+    conflict_detected: bool = Field(default=False, description="True if cross-specialist severity conflict found")
+    degraded: bool = Field(default=False, description="True if any specialist produced a fallback finding")
     details: dict[str, Any] = Field(default_factory=dict, description="Aggregated evidence payload")
 
 
@@ -78,5 +85,10 @@ class SecOpsInvestigationState(TypedDict, total=False):
     triage: TriageDecision | None
     findings: Annotated[list[SpecialistFinding], operator.add]
     synthesis: SynthesisReport | None
+    # Phase 6 additions — typed as Any to avoid circular import with risk.schemas;
+    # runtime type safety enforced by RiskAssessment / CorrelatedEvidence Pydantic models.
+    risk_assessment: Any
+    correlated_evidence: Any
     status: InvestigationStatus
     error: str | None
+
