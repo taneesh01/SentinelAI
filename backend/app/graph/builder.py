@@ -21,6 +21,7 @@ from backend.app.graph.nodes.supervisor import (
     supervisor_node,
 )
 from backend.app.graph.nodes.synthesizer import synthesizer_node
+from backend.app.graph.nodes.response_planner import response_planner_node
 from backend.app.state.schemas import SecOpsInvestigationState
 
 
@@ -29,7 +30,7 @@ def build_investigation_graph() -> StateGraph:
     Build the uncompiled StateGraph representing the SecOps investigation topology.
 
     Topology:
-        START -> supervisor -> (conditional fan-out to specialists) -> synthesizer -> END
+        START -> supervisor -> (conditional fan-out to specialists) -> synthesizer -> response_planner -> END
     """
     builder = StateGraph(SecOpsInvestigationState)
 
@@ -39,6 +40,7 @@ def build_investigation_graph() -> StateGraph:
     builder.add_node("threat_intel", threat_intel_node)
     builder.add_node("attack_surface", attack_surface_node)
     builder.add_node("synthesizer", synthesizer_node)
+    builder.add_node("response_planner", response_planner_node)
 
     # Entry edge
     builder.add_edge(START, "supervisor")
@@ -60,8 +62,9 @@ def build_investigation_graph() -> StateGraph:
     builder.add_edge("threat_intel", "synthesizer")
     builder.add_edge("attack_surface", "synthesizer")
 
-    # Terminal edge
-    builder.add_edge("synthesizer", END)
+    # Phase 7: synthesizer → response_planner → END
+    builder.add_edge("synthesizer", "response_planner")
+    builder.add_edge("response_planner", END)
 
     return builder
 

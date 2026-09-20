@@ -89,6 +89,10 @@ class SecOpsInvestigationState(TypedDict, total=False):
     # runtime type safety enforced by RiskAssessment / CorrelatedEvidence Pydantic models.
     risk_assessment: Any
     correlated_evidence: Any
+    # Phase 7 additions — typed as Any to avoid circular import with response.schemas;
+    # runtime type safety enforced by ResponsePlan / ValidationResult Pydantic models.
+    response_plan: Any
+    validation_result: Any
     status: InvestigationStatus
     error: str | None
 

@@ -59,5 +59,6 @@ def default_mock_ollama(request):
             "done": True,
         }
 
-    with patch("backend.app.graph.nodes.specialists.call_ollama_chat", side_effect=_mock_chat) as mock_fn:
+    with patch("backend.app.graph.nodes.specialists.call_ollama_chat", side_effect=_mock_chat) as mock_fn, \
+         patch("backend.app.graph.nodes.response_planner.call_ollama_chat", side_effect=_mock_chat):
         yield mock_fn
