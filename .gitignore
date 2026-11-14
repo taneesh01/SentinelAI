@@ -6,3 +6,5 @@ __pycache__/
 *.db
 *.egg-info/
 *.log
+.bootstrap_admin_secret*
+.server.lock

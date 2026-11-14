@@ -28,6 +28,17 @@ class Settings(BaseSettings):
     # Checkpointer backend for LangGraph state (Phase 2+)
     checkpointer_backend: str = "memory"
 
+    # Unified SQLite audit & auth store (Phase 10 & 11)
+    audit_db_path: str = "approval_consumption.db"
+
+    # Phase 11 Authentication & Control Plane Settings
+    session_expire_seconds: int = 3600
+    bootstrap_secret_path: str = "./.bootstrap_admin_secret"
+    trusted_proxies: list[str] = ["127.0.0.1", "::1"]
+    server_lock_path: str = "./.server.lock"
+    initial_admin_password: str | None = None
+    shutdown_timeout_seconds: float = 15.0
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -1,21 +1,168 @@
 """
-Phase 1 entrypoint: just enough app to prove config loads and the service
-boots. No LangGraph, no agents, no DB queries yet -- those come in later
-phases, each with their own proof gate.
+FastAPI Single Entrypoint for SentinelAI.
+
+Locked Contract v1.5 §2.2, §6.1, §8.1:
+- Single FastAPI entrypoint & lifespan management.
+- Process-level exclusivity lock via fcntl.flock on .server.lock.
+- Startup initialization: WAL mode, table creation, reconciliation, bootstrap admin.
+- Graceful shutdown awaiting active execution tasks up to 15s.
+- 1 MB request body limit middleware.
+- Security headers middleware.
+- Modular router mounting: /auth, /users, /investigations, /approve, /audit, and preserved /health.
 """
-from fastapi import FastAPI
+from __future__ import annotations
 
+import asyncio
+from contextlib import asynccontextmanager
+from typing import Any, AsyncGenerator
+
+from fastapi import FastAPI, Request, Response, status
+from starlette.middleware.base import BaseHTTPMiddleware
+
+from backend.app.api.approvals import router as approvals_router
+from backend.app.api.audit import router as audit_router
+from backend.app.api.auth import router as auth_router
+from backend.app.api.investigations import router as investigations_router
+from backend.app.api.users import router as users_router
+from backend.app.audit.store import DEFAULT_AUDIT_DB_PATH
+from backend.app.auth.store import (
+    bootstrap_admin,
+    init_auth_db,
+    reconcile_startup_claims,
+)
 from backend.app.core.config import get_settings
+from backend.app.execution.consumption import ensure_consumption_table
+from backend.app.execution.ownership import (
+    _active_execution_tasks,
+    acquire_process_exclusivity,
+    release_process_exclusivity,
+)
 
-app = FastAPI(title="SentinelAI", version="0.1.0")
+MAX_BODY_BYTES = 1024 * 1024  # 1 MB (§8.1, T11-BOUND1)
 
 
-@app.get("/health")
-def health() -> dict:
+class BodySizeLimitMiddleware(BaseHTTPMiddleware):
+    """Enforces 1 MB maximum request body size limit."""
+
+    async def dispatch(self, request: Request, call_next: Any) -> Response:
+        content_length = request.headers.get("content-length")
+        if content_length:
+            try:
+                if int(content_length) > MAX_BODY_BYTES:
+                    return Response(
+                        content='{"detail": "Request body exceeds 1 MB limit."}',
+                        status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                        media_type="application/json",
+                    )
+            except ValueError:
+                pass
+
+        # Also guard streaming body
+        body = await request.body()
+        if len(body) > MAX_BODY_BYTES:
+            return Response(
+                content='{"detail": "Request body exceeds 1 MB limit."}',
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                media_type="application/json",
+            )
+
+        return await call_next(request)
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    """Applies strict security response headers."""
+
+    async def dispatch(self, request: Request, call_next: Any) -> Response:
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Content-Security-Policy"] = "default-src 'none'"
+        return response
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+    """Lifespan context manager orchestrating startup reconciliation and graceful shutdown."""
     settings = get_settings()
-    return {
-        "status": "ok",
-        "app_env": settings.app_env,
-        "llm_provider": settings.llm_provider,
-        "checkpointer_backend": settings.checkpointer_backend,
-    }
+    db_path = settings.audit_db_path or DEFAULT_AUDIT_DB_PATH
+
+    # 1. Establish process exclusivity (§6.1, T11-API9)
+    try:
+        acquire_process_exclusivity(settings.server_lock_path)
+    except RuntimeError:
+        # Re-raise to prevent startup if another process is running
+        raise
+
+    try:
+        # 2. Initialize Phase 10 consumption and audit tables
+        ensure_consumption_table(db_path)
+
+        # 3. Initialize Phase 11 auth tables and verify WAL mode (§2.3)
+        init_auth_db(db_path)
+
+        # 4. Deterministic startup reconciliation sweep (§6.3)
+        reconcile_startup_claims(db_path)
+
+        # 5. Bootstrap administrator account (§4.4)
+        bootstrap_admin(
+            db_path=db_path,
+            secret_path=settings.bootstrap_secret_path,
+            app_env=settings.app_env,
+            initial_password=settings.initial_admin_password,
+        )
+
+        yield
+
+    finally:
+        # 6. Graceful shutdown: wait up to shutdown_timeout_seconds for active tasks (§6.1)
+        if _active_execution_tasks:
+            tasks = list(_active_execution_tasks)
+            _, pending = await asyncio.wait(tasks, timeout=settings.shutdown_timeout_seconds)
+            for t in pending:
+                t.cancel()
+
+        # 7. Release process exclusivity lock
+        release_process_exclusivity()
+
+
+def create_app() -> FastAPI:
+    """FastAPI application factory configuring routes, middleware, and documentation."""
+    settings = get_settings()
+    is_prod = settings.app_env.lower() == "production"
+
+    app_instance = FastAPI(
+        title="SentinelAI",
+        version="0.2.0",
+        lifespan=lifespan,
+        docs_url=None if is_prod else "/docs",
+        redoc_url=None if is_prod else "/redoc",
+        openapi_url=None if is_prod else "/openapi.json",
+    )
+
+    # Middleware registration
+    app_instance.add_middleware(SecurityHeadersMiddleware)
+    app_instance.add_middleware(BodySizeLimitMiddleware)
+
+    # Mount sub-routers
+    app_instance.include_router(auth_router)
+    app_instance.include_router(users_router)
+    app_instance.include_router(investigations_router)
+    app_instance.include_router(approvals_router)
+    app_instance.include_router(audit_router)
+
+    @app_instance.get("/health")
+    def health() -> dict:
+        """Preserved health route accessible without authentication (P11-I10, T11-RBAC1)."""
+        cfg = get_settings()
+        return {
+            "status": "ok",
+            "app_env": cfg.app_env,
+            "llm_provider": cfg.llm_provider,
+            "checkpointer_backend": cfg.checkpointer_backend,
+            "phase": "11",
+        }
+
+    return app_instance
+
+
+app = create_app()
