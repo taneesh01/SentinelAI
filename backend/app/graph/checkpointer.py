@@ -15,6 +15,17 @@ def get_in_memory_checkpointer() -> MemorySaver:
             ("backend.app.state.schemas", "SpecialistFinding"),
             ("backend.app.state.schemas", "TriageDecision"),
             ("backend.app.state.schemas", "SynthesisReport"),
+            ("backend.app.risk.schemas", "RiskAssessment"),
+            ("backend.app.risk.schemas", "CorrelatedEvidence"),
+            ("backend.app.risk.schemas", "IndicatorCorrelation"),
+            ("backend.app.response.schemas", "ResponsePlan"),
+            ("backend.app.response.schemas", "ValidationResult"),
+            ("backend.app.response.schemas", "ValidatedAction"),
+            ("backend.app.response.schemas", "ActionValidationResult"),
+            ("backend.app.response.schemas", "RawPlannerOutputRef"),
+            ("backend.app.approval.schemas", "ApprovalDecision"),
+            ("backend.app.execution.schemas", "ExecutionResult"),
+            ("backend.app.execution.schemas", "ActionExecutionResult"),
         ]
     )
     return MemorySaver(serde=serde)

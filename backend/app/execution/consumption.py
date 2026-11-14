@@ -1,14 +1,14 @@
 """
-Phase 9 atomic approval consumption engine.
+Phase 9 & 10 atomic approval consumption engine.
 
-Contract v3.0 §5: Consumption Persistence & SQLite Transaction Specification.
-
-Guarantees:
+Contract v3.0 §5 & Phase 10 Locked Contract v1.6 §2.3:
 - At-most-once consumption per approval_id via SQLite PRIMARY KEY.
-- Atomic INSERT with BEGIN IMMEDIATE (reserved write lock).
+- Mandatory AuditRecorder dependency (P10-I2).
+- Single-connection co-transactional insertion of approval_consumption row
+  and EXECUTION_AUTHORIZED audit event within BEGIN IMMEDIATE.
+- Atomic commit or complete rollback on failure.
 - Append-only: no UPDATE or DELETE in application code.
 - consumed_by = "execution_engine" (system component ID, not human identity).
-- Stronger tamper-evident audit deferred to Phase 10/12 (F3).
 
 No LLM, no network (beyond SQLite file I/O), no subprocess.
 """
@@ -19,6 +19,8 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING
 
+from backend.app.audit.recorder import AuditRecorder
+from backend.app.audit.store import create_audit_connection
 from backend.app.execution.schemas import ExecutionAuthorization
 
 if TYPE_CHECKING:
@@ -53,17 +55,21 @@ class DatabaseLockTimeoutError(Exception):
 # ── Table initialization ────────────────────────────────────────────
 
 
-def ensure_consumption_table(db_path: str = DEFAULT_CONSUMPTION_DB_PATH) -> None:
-    """Create the approval_consumption table if it does not already exist."""
-    conn = sqlite3.connect(db_path)
+def ensure_consumption_table(db_path: str | None = None) -> None:
+    """Create the approval_consumption and audit_events tables if they do not already exist."""
+    from backend.app.audit.store import AuditStore
+
+    target_db = db_path or DEFAULT_CONSUMPTION_DB_PATH
+    conn = create_audit_connection(target_db)
     try:
         conn.execute(_CREATE_TABLE_SQL)
+        AuditStore(target_db).init_db(conn)
         conn.commit()
     finally:
         conn.close()
 
 
-# ── Atomic consumption gate (§5) ────────────────────────────────────
+# ── Atomic consumption gate (Phase 10 §2.3) ──────────────────────────
 
 
 def atomic_consume_and_authorize(
@@ -71,27 +77,40 @@ def atomic_consume_and_authorize(
     plan: ResponsePlan,
     investigation_id: str,
     now: datetime,
-    db_path: str = DEFAULT_CONSUMPTION_DB_PATH,
+    audit_recorder: AuditRecorder,
+    db_path: str | None = None,
 ) -> ExecutionAuthorization | None:
     """Atomically consume an approval_id and issue an ExecutionAuthorization.
+
+    Requires AuditRecorder as a mandatory dependency (P10-I2). Both the
+    consumption record and the EXECUTION_AUTHORIZED audit event are inserted
+    using the exact same SQLite connection and transaction under BEGIN IMMEDIATE.
 
     Returns:
         ExecutionAuthorization — on successful first consumption.
         None — if approval_id was already consumed (IntegrityError).
 
     Raises:
-        DatabaseLockTimeoutError — SQLite "locked"/"busy" OperationalError (F11).
+        TypeError — if audit_recorder is not provided.
+        DatabaseLockTimeoutError — SQLite "locked"/"busy" OperationalError.
         Any other unexpected exception is rolled back and re-raised.
-
-    Transaction semantics:
-        BEGIN IMMEDIATE acquires a reserved write lock immediately,
-        preventing concurrent writers from interleaving.  The PRIMARY KEY
-        constraint on approval_id guarantees at-most-once insertion.
     """
-    conn = sqlite3.connect(db_path, timeout=5.0, isolation_level=None)
+    if audit_recorder is None:
+        raise TypeError("audit_recorder is a mandatory dependency of atomic_consume_and_authorize")
+
+    target_db = db_path
+    if target_db is None:
+        if hasattr(audit_recorder, "store") and audit_recorder.store.db_path:
+            target_db = audit_recorder.store.db_path
+        else:
+            target_db = DEFAULT_CONSUMPTION_DB_PATH
+
+    conn = create_audit_connection(target_db)
     try:
         cursor = conn.cursor()
         cursor.execute("BEGIN IMMEDIATE")
+
+        # 1. Insert into approval_consumption
         cursor.execute(
             """
             INSERT INTO approval_consumption
@@ -106,9 +125,9 @@ def atomic_consume_and_authorize(
                 "execution_engine",
             ),
         )
-        conn.commit()
 
-        return ExecutionAuthorization(
+        # 2. Build ExecutionAuthorization
+        auth = ExecutionAuthorization(
             authorization_id=str(uuid.uuid4()),
             approval_id=approval.approval_id,
             plan_id=plan.plan_id,
@@ -117,9 +136,29 @@ def atomic_consume_and_authorize(
             consumed_at=now.isoformat(),
             authorized_actions_count=len(plan.actions),
         )
+
+        # 3. Record EXECUTION_AUTHORIZED in the EXACT SAME SQLite connection & transaction (P10-I2)
+        audit_recorder.record_authorization_in_tx(
+            conn=conn,
+            authorization=auth,
+            approval=approval,
+            plan=plan,
+            investigation_id=investigation_id,
+            timestamp=now.isoformat(),
+        )
+
+        conn.commit()
+        return auth
     except sqlite3.IntegrityError:
         conn.rollback()
-        return None  # Already consumed
+        # Check if approval_id was already consumed
+        row = conn.execute(
+            "SELECT 1 FROM approval_consumption WHERE approval_id = ?",
+            (approval.approval_id,),
+        ).fetchone()
+        if row:
+            return None  # Already consumed
+        raise
     except sqlite3.OperationalError as e:
         conn.rollback()
         err_msg = str(e).lower()

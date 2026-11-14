@@ -62,3 +62,14 @@ def default_mock_ollama(request):
     with patch("backend.app.graph.nodes.specialists.call_ollama_chat", side_effect=_mock_chat) as mock_fn, \
          patch("backend.app.graph.nodes.response_planner.call_ollama_chat", side_effect=_mock_chat):
         yield mock_fn
+
+
+@pytest.fixture(autouse=True)
+def _isolate_test_audit_db(tmp_path, monkeypatch):
+    """Ensure every test runs with an isolated temporary SQLite database."""
+    test_db = str(tmp_path / "test_approval_consumption.db")
+    monkeypatch.setattr(
+        "backend.app.execution.consumption.DEFAULT_CONSUMPTION_DB_PATH",
+        test_db,
+    )
+

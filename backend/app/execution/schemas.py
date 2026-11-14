@@ -66,10 +66,12 @@ class ActionExecutionResult(BaseModel):
         "VERIFICATION_MISMATCH",
         "VERIFICATION_UNAVAILABLE",
         "NOT_ATTEMPTED",
+        "INDETERMINATE",
     ]
     executor_result: dict[str, Any] | None = None
     verification_result: dict[str, Any] | None = None
     error: str | None = None
+    audit_persisted: bool = True
 
 
 # ── §4.3 ExecutionResult — final immutable state record ──────────────

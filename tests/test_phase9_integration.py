@@ -272,8 +272,17 @@ def _isolated_consumption_db(tmp_path, monkeypatch):
         "backend.app.execution.consumption", fromlist=["atomic_consume_and_authorize"]
     ).atomic_consume_and_authorize
 
-    def _patched_consume(approval, plan, investigation_id, now, db_path=db_path):
-        return original_consume(approval, plan, investigation_id, now, db_path=db_path)
+    def _patched_consume(
+        approval, plan, investigation_id, now, audit_recorder=None, db_path=db_path
+    ):
+        if audit_recorder is None:
+            from backend.app.audit.recorder import AuditRecorder
+            from backend.app.audit.store import AuditStore
+
+            audit_recorder = AuditRecorder(AuditStore(db_path))
+        return original_consume(
+            approval, plan, investigation_id, now, audit_recorder=audit_recorder, db_path=db_path
+        )
 
     monkeypatch.setattr(
         "backend.app.graph.nodes.execution_engine.atomic_consume_and_authorize",

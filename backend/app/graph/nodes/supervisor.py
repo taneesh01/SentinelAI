@@ -6,10 +6,23 @@ The routing table and event-to-specialist mapping below is an internal developme
 placeholder heuristic used solely for testing graph topology, conditional branching,
 and concurrent fan-out execution. It is NOT spec-derived production behavior and will
 be replaced by formal triage policy rules and classifier nodes in later phases.
+
+Phase 10 §4, §8.1:
+- Emits INVESTIGATION_STARTED with trigger_type and selected specialists (TU1).
+- Fail-closed on AuditPersistenceError (TF1).
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
+
+from backend.app.audit.recorder import AuditRecorder
+from backend.app.audit.schemas import (
+    AuditEventType,
+    InvestigationStartedPayload,
+)
+from backend.app.audit.store import AuditStore
+from backend.app.execution import consumption
 from backend.app.state.schemas import (
     SecOpsInvestigationState,
     SpecialistType,
@@ -31,11 +44,10 @@ PLACEHOLDER_ROUTING_HEURISTICS: dict[str, list[SpecialistType]] = {
 
 def supervisor_node(state: SecOpsInvestigationState) -> dict[str, Any]:
     """
-    Supervisor triage node: inspects incoming event and determines specialist routing.
-
-    In Phase 2, this uses the placeholder heuristic map to deterministically assign
-    specialists based on the event_type in the payload.
+    Supervisor triage node: inspects incoming event, determines specialist routing,
+    and records INVESTIGATION_STARTED audit event.
     """
+    investigation_id = state.get("investigation_id", "unknown")
     event_type = state.get("event_type", "unknown").lower()
     raw_payload = state.get("raw_payload", {})
 
@@ -59,6 +71,29 @@ def supervisor_node(state: SecOpsInvestigationState) -> dict[str, Any]:
             f"for event_type '{event_type}'."
         ),
         priority="normal",
+    )
+
+    # Phase 10 Audit Instrumentation (TU1, §8.1)
+    audit_recorder = state.get("audit_recorder")
+    if audit_recorder is None:
+        audit_recorder = AuditRecorder(AuditStore(consumption.DEFAULT_CONSUMPTION_DB_PATH))
+    consumption.ensure_consumption_table(audit_recorder.store.db_path)
+
+    now_str = datetime.now(timezone.utc).isoformat()
+    audit_recorder.emit(
+        event_type=AuditEventType.INVESTIGATION_STARTED,
+        timestamp=now_str,
+        investigation_id=investigation_id,
+        component="supervisor",
+        actor="supervisor",
+        actor_type="system_component",
+        outcome="SUCCESS",
+        outcome_detail=f"Investigation initiated for event_type '{event_type}'",
+        payload=InvestigationStartedPayload(
+            trigger_type=event_type,
+            selected_specialists=list(selected_specialists)[:10],
+            priority=triage_decision.priority or "normal",
+        ),
     )
 
     return {

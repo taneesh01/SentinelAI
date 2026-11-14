@@ -15,8 +15,18 @@ The node:
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import json
 from typing import Any
+
+from backend.app.audit.recorder import AuditRecorder
+from backend.app.audit.schemas import (
+    AuditEventType,
+    PlanBlockedPayload,
+    PlanValidatedPayload,
+)
+from backend.app.audit.store import AuditStore
+from backend.app.execution import consumption
 
 from backend.app.llm.client import call_ollama_chat
 from backend.app.policy.schemas import AssetInventorySnapshot, PolicyConfig
@@ -147,6 +157,59 @@ def response_planner_node(state: dict[str, Any]) -> dict[str, Any]:
         planner_model_id="llama3.1:8b",
         planner_model_version="unknown",
     )
+
+    # Phase 10 Audit Instrumentation (TU3, §8.1)
+    audit_recorder = state.get("audit_recorder")
+    if audit_recorder is None:
+        audit_recorder = AuditRecorder(AuditStore(consumption.DEFAULT_CONSUMPTION_DB_PATH))
+    consumption.ensure_consumption_table(audit_recorder.store.db_path)
+
+    now_str = datetime.now(timezone.utc).isoformat()
+    if plan.overall_decision == "VALIDATED":
+        payload = PlanValidatedPayload(
+            plan_id=plan.plan_id,
+            content_hash=plan.content_hash,
+            action_count=len(plan.actions),
+            validation_status="VALIDATED",
+            policy_config_hash=plan.policy_config_hash,
+        )
+        audit_recorder.emit(
+            event_type=AuditEventType.PLAN_VALIDATED,
+            timestamp=now_str,
+            investigation_id=investigation_id,
+            component="response_planner",
+            actor="response_planner",
+            actor_type="system_component",
+            outcome="SUCCESS",
+            outcome_detail=f"Response plan validated with {len(plan.actions)} actions",
+            payload=payload,
+            plan_id=plan.plan_id,
+        )
+    else:
+        all_blocking_rules = list(plan.plan_blocking_rules)
+        for act in plan.actions:
+            for r in act.blocking_rules:
+                if r not in all_blocking_rules:
+                    all_blocking_rules.append(r)
+        blocking_rules = all_blocking_rules[:20]
+        payload = PlanBlockedPayload(
+            plan_id=plan.plan_id,
+            blocking_rules=blocking_rules,
+            action_count=len(plan.actions),
+        )
+        audit_recorder.emit(
+            event_type=AuditEventType.PLAN_BLOCKED,
+            timestamp=now_str,
+            investigation_id=investigation_id,
+            component="response_planner",
+            actor="response_planner",
+            actor_type="system_component",
+            outcome="DENIED",
+            outcome_detail=f"Response plan blocked by {len(blocking_rules)} rules",
+            payload=payload,
+            plan_id=plan.plan_id,
+            blocking_rules=blocking_rules,
+        )
 
     return {
         "response_plan": plan,

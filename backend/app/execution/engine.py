@@ -20,6 +20,21 @@ import uuid
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any
 
+from backend.app.audit.recorder import AuditRecorder, write_emergency_diagnostic
+from backend.app.audit.schemas import (
+    ActionDispatchStartedPayload,
+    ActionExecutedPayload,
+    ActionFailedPayload,
+    ActionVerificationMismatchPayload,
+    ActionVerificationUnavailablePayload,
+    ActionVerifiedPayload,
+    AuditEventType,
+    ExecutionCompletedPayload,
+    ExecutionStartedPayload,
+    SafeErrorMetadata,
+)
+from backend.app.audit.store import AuditStore
+from backend.app.execution.consumption import DEFAULT_CONSUMPTION_DB_PATH
 from backend.app.execution.mock_targets import (
     MockAssetRegistry,
     MockEDR,
@@ -216,13 +231,14 @@ def build_execution_result(
     decision: str,
     action_results: list[ActionExecutionResult],
     denial_reason: str = "",
+    execution_id: str | None = None,
 ) -> ExecutionResult:
     """Build a stamped, hash-sealed ExecutionResult."""
     now_str = datetime.now(timezone.utc).isoformat()
 
     # Build the dict first, then compute execution_hash over it
     result_data = {
-        "execution_id": str(uuid.uuid4()),
+        "execution_id": execution_id or str(uuid.uuid4()),
         "authorization_id": auth.authorization_id,
         "approval_id": auth.approval_id,
         "plan_id": plan.plan_id,
@@ -251,6 +267,7 @@ def build_failed_execution_result(
     plan: ResponsePlan,
     error: str,
     action_results: list[ActionExecutionResult] | None = None,
+    execution_id: str | None = None,
 ) -> ExecutionResult:
     """Build an execution failure result, strictly preserving prior action outcomes.
 
@@ -273,6 +290,7 @@ def build_failed_execution_result(
                     executor_result=None,
                     verification_result=None,
                     error=None,
+                    audit_persisted=True,
                 )
             )
 
@@ -290,6 +308,7 @@ def build_failed_execution_result(
         decision=decision,
         denial_reason=error,
         action_results=accumulated,
+        execution_id=execution_id,
     )
 
 
@@ -301,6 +320,8 @@ def execute_authorized_plan(
     plan: ResponsePlan,
     investigation_id: str,
     targets: dict[str, Any] | None = None,
+    audit_recorder: AuditRecorder | None = None,
+    execution_id: str | None = None,
 ) -> ExecutionResult:
     """Execute a validated, authorized plan against mock target systems.
 
@@ -313,12 +334,21 @@ def execute_authorized_plan(
         investigation_id: Investigation context ID.
         targets: Optional dict mapping action_type → mock target instance.
                  Defaults to fresh mock instances if not provided.
+        audit_recorder: Synchronous audit recorder instance for lifecycle events.
+        execution_id: Reused or newly minted execution identifier.
 
     Returns:
         ExecutionResult with truthful per-action accounting.
     """
     if targets is None:
         targets = _default_targets()
+
+    if audit_recorder is None:
+        audit_recorder = AuditRecorder(AuditStore(DEFAULT_CONSUMPTION_DB_PATH))
+        audit_recorder.store.init_db()
+
+    exec_id = execution_id or str(uuid.uuid4())
+    now_str = datetime.now(timezone.utc).isoformat()
 
     # ── STAGE B: WORKER CONTENT-HASHING VALIDATION (F5, F9) ───
     recomputed_hash = compute_plan_content_hash(plan)
@@ -334,6 +364,52 @@ def execute_authorized_plan(
             plan=plan,
             error="AUTHORIZATION_PLAN_HASH_MISMATCH",
             action_results=[],
+            execution_id=exec_id,
+        )
+
+    # Prohibition of Automatic Retry on indeterminate actions (TA7, §5.1)
+    for a in plan.actions:
+        if getattr(a, "status", None) == "INDETERMINATE":
+            return build_failed_execution_result(
+                investigation_id=investigation_id,
+                auth=auth,
+                plan=plan,
+                error="INDETERMINATE_DISPATCH_RETRY_PROHIBITED",
+                action_results=[],
+                execution_id=exec_id,
+            )
+
+    # ── EMIT EXECUTION_STARTED (TA8) ──────────────────────────
+    try:
+        audit_recorder.emit(
+            event_type=AuditEventType.EXECUTION_STARTED,
+            timestamp=now_str,
+            investigation_id=investigation_id,
+            component="execution_engine",
+            actor="execution_engine",
+            actor_type="system_component",
+            outcome="SUCCESS",
+            outcome_detail="Execution started",
+            payload=ExecutionStartedPayload(
+                execution_id=exec_id,
+                authorization_id=auth.authorization_id,
+                plan_id=plan.plan_id,
+                total_actions=len(plan.actions),
+            ),
+            execution_id=exec_id,
+            plan_id=plan.plan_id,
+            authorization_id=auth.authorization_id,
+            approval_id=auth.approval_id,
+        )
+    except Exception as audit_err:
+        write_emergency_diagnostic(
+            timestamp=now_str,
+            investigation_id=investigation_id,
+            execution_id=exec_id,
+            action_index=-1,
+            action_type="execution_start",
+            error_type=type(audit_err).__name__,
+            error_code="AUDIT_PERSISTENCE_FAILURE_EXECUTION_STARTED",
         )
 
     # ── STAGE C: ACTION DISPATCH LOOP (F8) ────────────────────
@@ -350,60 +426,333 @@ def execute_authorized_plan(
                     executor_result=None,
                     verification_result=None,
                     error=None,
+                    audit_persisted=True,
                 )
             )
             continue
 
-        # Execute and verify within localized try-catch so exceptions
-        # preserve already-known action outcomes (F8).
+        target_id = action.targets[0] if (action.targets and len(action.targets) > 0) else "system"
+
+        # ── Step 1: Pre-dispatch audit emission (TA1) ─────────
+        try:
+            audit_recorder.emit(
+                event_type=AuditEventType.ACTION_DISPATCH_STARTED,
+                timestamp=datetime.now(timezone.utc).isoformat(),
+                investigation_id=investigation_id,
+                component="execution_engine",
+                actor="execution_engine",
+                actor_type="system_component",
+                outcome="SUCCESS",
+                outcome_detail="Action dispatch started",
+                payload=ActionDispatchStartedPayload(
+                    action_index=action.action_index,
+                    attempt_index=0,
+                    action_type=action.action_type,
+                    target_namespace=action.action_type,
+                    targets=list(action.targets) if action.targets else ["system"],
+                ),
+                execution_id=exec_id,
+                plan_id=plan.plan_id,
+                authorization_id=auth.authorization_id,
+                approval_id=auth.approval_id,
+            )
+        except Exception as audit_err:
+            # Pre-dispatch audit failure: fail-closed (§8.1, TF1).
+            # Target mutating API has NOT been invoked!
+            write_emergency_diagnostic(
+                timestamp=datetime.now(timezone.utc).isoformat(),
+                investigation_id=investigation_id,
+                execution_id=exec_id,
+                action_index=action.action_index,
+                action_type=action.action_type,
+                error_type=type(audit_err).__name__,
+                error_code="PRE_DISPATCH_AUDIT_FAILURE",
+            )
+            halted = True
+            action_results.append(
+                ActionExecutionResult(
+                    action_index=action.action_index,
+                    action_type=action.action_type,
+                    status="NOT_ATTEMPTED",
+                    error=f"PRE_DISPATCH_AUDIT_FAILURE: {type(audit_err).__name__}: {str(audit_err)}",
+                    audit_persisted=False,
+                )
+            )
+            continue
+
+        # ── Step 2: Target action dispatch (Stage B) ──────────
+        dispatch_exception = None
         try:
             target = targets.get(action.action_type)
             if target is None:
                 raise ValueError(f"No target for action type: {action.action_type}")
-
             exec_result = _dispatch_action(action, target)
+            exec_success = exec_result.get("success", False)
+        except Exception as e:
+            exec_result = None
+            exec_success = False
+            dispatch_exception = e
+
+        if exec_success:
+            # Target claimed success -> emit ACTION_EXECUTED (TA2)
             try:
-                verify_result = _verify_action(action, target, exec_result)
-            except VerificationUnavailableError as ve:
-                status = "VERIFICATION_UNAVAILABLE"
+                audit_recorder.emit(
+                    event_type=AuditEventType.ACTION_EXECUTED,
+                    timestamp=datetime.now(timezone.utc).isoformat(),
+                    investigation_id=investigation_id,
+                    component="execution_engine",
+                    actor="execution_engine",
+                    actor_type="system_component",
+                    outcome="SUCCESS",
+                    outcome_detail="Target operation executed",
+                    payload=ActionExecutedPayload(
+                        action_index=action.action_index,
+                        attempt_index=0,
+                        action_type=action.action_type,
+                        executor_success=True,
+                        target_system=action.action_type,
+                        target_resource=target_id,
+                        execution_status_code="SUCCESS",
+                        details_summary="Target execution completed",
+                    ),
+                    execution_id=exec_id,
+                    plan_id=plan.plan_id,
+                    authorization_id=auth.authorization_id,
+                    approval_id=auth.approval_id,
+                )
+            except Exception as audit_err:
+                write_emergency_diagnostic(
+                    timestamp=datetime.now(timezone.utc).isoformat(),
+                    investigation_id=investigation_id,
+                    execution_id=exec_id,
+                    action_index=action.action_index,
+                    action_type=action.action_type,
+                    error_type=type(audit_err).__name__,
+                    error_code="AUDIT_PERSISTENCE_FAILURE_POST_EXECUTE",
+                )
                 action_results.append(
                     ActionExecutionResult(
                         action_index=action.action_index,
                         action_type=action.action_type,
-                        status=status,
+                        status="INDETERMINATE",
                         executor_result=exec_result,
                         verification_result=None,
-                        error=str(ve),
+                        error="POST_DISPATCH_AUDIT_FAILURE",
+                        audit_persisted=False,
                     )
                 )
                 halted = True
                 continue
-
-            status = _determine_status(exec_result, verify_result)
-            error_msg = None
-        except VerificationUnavailableError:
-            raise  # Should not reach here but safety re-raise
-        except Exception as e:
-            status = "FAILED"
-            exec_result = None
-            verify_result = None
-            error_msg = (
-                f"ACTION_DISPATCH_EXCEPTION: {type(e).__name__}: {str(e)}"
+        else:
+            # Target reported failure -> emit ACTION_FAILED (TA3)
+            if dispatch_exception:
+                err_msg = f"ACTION_DISPATCH_EXCEPTION: {type(dispatch_exception).__name__}: {str(dispatch_exception)}"
+            else:
+                err_msg = "Target reported failure"
+            try:
+                audit_recorder.emit(
+                    event_type=AuditEventType.ACTION_FAILED,
+                    timestamp=datetime.now(timezone.utc).isoformat(),
+                    investigation_id=investigation_id,
+                    component="execution_engine",
+                    actor="execution_engine",
+                    actor_type="system_component",
+                    outcome="FAILURE",
+                    outcome_detail="Target operation failed",
+                    payload=ActionFailedPayload(
+                        action_index=action.action_index,
+                        attempt_index=0,
+                        action_type=action.action_type,
+                        error=SafeErrorMetadata.sanitize(
+                            type(dispatch_exception).__name__ if dispatch_exception else "TargetExecutionFailure",
+                            "ACTION_FAILED",
+                            err_msg,
+                        ),
+                    ),
+                    execution_id=exec_id,
+                    plan_id=plan.plan_id,
+                    authorization_id=auth.authorization_id,
+                    approval_id=auth.approval_id,
+                )
+            except Exception as audit_err:
+                write_emergency_diagnostic(
+                    timestamp=datetime.now(timezone.utc).isoformat(),
+                    investigation_id=investigation_id,
+                    execution_id=exec_id,
+                    action_index=action.action_index,
+                    action_type=action.action_type,
+                    error_type=type(audit_err).__name__,
+                    error_code="AUDIT_PERSISTENCE_FAILURE_ACTION_FAILED",
+                )
+            action_results.append(
+                ActionExecutionResult(
+                    action_index=action.action_index,
+                    action_type=action.action_type,
+                    status="FAILED",
+                    executor_result=exec_result,
+                    verification_result=None,
+                    error=err_msg,
+                    audit_persisted=True,
+                )
             )
+            halted = True
+            continue
 
-        action_results.append(
-            ActionExecutionResult(
-                action_index=action.action_index,
-                action_type=action.action_type,
-                status=status,
-                executor_result=exec_result,
-                verification_result=verify_result,
-                error=error_msg,
+        # ── Step 3: Independent verification (Stage C) ────────
+        try:
+            verify_result = _verify_action(action, target, exec_result)
+        except VerificationUnavailableError as ve:
+            # Verification API unavailable (TA6)
+            try:
+                audit_recorder.emit(
+                    event_type=AuditEventType.ACTION_VERIFICATION_UNAVAILABLE,
+                    timestamp=datetime.now(timezone.utc).isoformat(),
+                    investigation_id=investigation_id,
+                    component="execution_engine",
+                    actor="execution_engine",
+                    actor_type="system_component",
+                    outcome="FAILURE",
+                    outcome_detail="Verification API unavailable",
+                    payload=ActionVerificationUnavailablePayload(
+                        action_index=action.action_index,
+                        attempt_index=0,
+                        action_type=action.action_type,
+                        error=SafeErrorMetadata.sanitize(
+                            type(ve).__name__,
+                            "VERIFICATION_UNAVAILABLE",
+                            str(ve),
+                        ),
+                    ),
+                    execution_id=exec_id,
+                    plan_id=plan.plan_id,
+                    authorization_id=auth.authorization_id,
+                    approval_id=auth.approval_id,
+                )
+            except Exception as audit_err:
+                write_emergency_diagnostic(
+                    timestamp=datetime.now(timezone.utc).isoformat(),
+                    investigation_id=investigation_id,
+                    execution_id=exec_id,
+                    action_index=action.action_index,
+                    action_type=action.action_type,
+                    error_type=type(audit_err).__name__,
+                    error_code="AUDIT_PERSISTENCE_FAILURE_VERIFICATION_UNAVAILABLE",
+                )
+            action_results.append(
+                ActionExecutionResult(
+                    action_index=action.action_index,
+                    action_type=action.action_type,
+                    status="VERIFICATION_UNAVAILABLE",
+                    executor_result=exec_result,
+                    verification_result=None,
+                    error=str(ve),
+                    audit_persisted=True,
+                )
             )
-        )
+            halted = True
+            continue
 
-        # Halt immediately on any failure, mismatch, or unavailable (OD7, F1)
-        if status in ("FAILED", "VERIFICATION_MISMATCH", "VERIFICATION_UNAVAILABLE"):
+        is_verified = verify_result.get("verified", False)
+        if is_verified:
+            # Verified successfully (TA4)
+            audit_ok = True
+            try:
+                audit_recorder.emit(
+                    event_type=AuditEventType.ACTION_VERIFIED,
+                    timestamp=datetime.now(timezone.utc).isoformat(),
+                    investigation_id=investigation_id,
+                    component="execution_engine",
+                    actor="execution_engine",
+                    actor_type="system_component",
+                    outcome="SUCCESS",
+                    outcome_detail="Action verified independently",
+                    payload=ActionVerifiedPayload(
+                        action_index=action.action_index,
+                        attempt_index=0,
+                        action_type=action.action_type,
+                        verified=True,
+                        observer_system=f"mock_{action.action_type}",
+                        observed_resource=target_id,
+                        observation_method="independent_state_query",
+                        details_summary="Verification confirmed state change",
+                    ),
+                    execution_id=exec_id,
+                    plan_id=plan.plan_id,
+                    authorization_id=auth.authorization_id,
+                    approval_id=auth.approval_id,
+                )
+            except Exception as audit_err:
+                # Post-dispatch audit failure after verified state change (§8.2, TF2):
+                write_emergency_diagnostic(
+                    timestamp=datetime.now(timezone.utc).isoformat(),
+                    investigation_id=investigation_id,
+                    execution_id=exec_id,
+                    action_index=action.action_index,
+                    action_type=action.action_type,
+                    error_type=type(audit_err).__name__,
+                    error_code="AUDIT_PERSISTENCE_FAILURE_POST_VERIFY",
+                )
+                audit_ok = False
+                halted = True
+
+            action_results.append(
+                ActionExecutionResult(
+                    action_index=action.action_index,
+                    action_type=action.action_type,
+                    status="EXECUTED_VERIFIED",
+                    executor_result=exec_result,
+                    verification_result=verify_result,
+                    error=None if audit_ok else "POST_VERIFICATION_AUDIT_FAILURE",
+                    audit_persisted=audit_ok,
+                )
+            )
+        else:
+            # Verification mismatch (TA5, P10-I8)
+            try:
+                audit_recorder.emit(
+                    event_type=AuditEventType.ACTION_VERIFICATION_MISMATCH,
+                    timestamp=datetime.now(timezone.utc).isoformat(),
+                    investigation_id=investigation_id,
+                    component="execution_engine",
+                    actor="execution_engine",
+                    actor_type="system_component",
+                    outcome="MISMATCH",
+                    outcome_detail="Action verification mismatch: observer found state unchanged",
+                    payload=ActionVerificationMismatchPayload(
+                        action_index=action.action_index,
+                        attempt_index=0,
+                        action_type=action.action_type,
+                        executor_claimed=True,
+                        observer_found=False,
+                        target_identifier=target_id,
+                        details_summary="Observer found target state unchanged",
+                    ),
+                    execution_id=exec_id,
+                    plan_id=plan.plan_id,
+                    authorization_id=auth.authorization_id,
+                    approval_id=auth.approval_id,
+                )
+            except Exception as audit_err:
+                write_emergency_diagnostic(
+                    timestamp=datetime.now(timezone.utc).isoformat(),
+                    investigation_id=investigation_id,
+                    execution_id=exec_id,
+                    action_index=action.action_index,
+                    action_type=action.action_type,
+                    error_type=type(audit_err).__name__,
+                    error_code="AUDIT_PERSISTENCE_FAILURE_MISMATCH",
+                )
+            action_results.append(
+                ActionExecutionResult(
+                    action_index=action.action_index,
+                    action_type=action.action_type,
+                    status="VERIFICATION_MISMATCH",
+                    executor_result=exec_result,
+                    verification_result=verify_result,
+                    error="VERIFICATION_MISMATCH",
+                    audit_persisted=True,
+                )
+            )
             halted = True
 
     # ── EXHAUSTIVE DECISION TAXONOMY (F12) ────────────────────
@@ -411,17 +760,56 @@ def execute_authorized_plan(
         1 for a in action_results if a.status == "EXECUTED_VERIFIED"
     )
 
-    if verified_count == len(plan.actions):
+    if len(plan.actions) == 0:
+        decision = "EXECUTION_SKIPPED"
+    elif verified_count == len(plan.actions):
         decision = "EXECUTED"
     elif verified_count > 0:
         decision = "PARTIALLY_EXECUTED"
     else:
         decision = "EXECUTION_FAILED"
 
-    return build_execution_result(
+    result = build_execution_result(
         investigation_id=investigation_id,
         auth=auth,
         plan=plan,
         decision=decision,
         action_results=action_results,
+        execution_id=exec_id,
     )
+
+    try:
+        audit_recorder.emit(
+            event_type=AuditEventType.EXECUTION_COMPLETED,
+            timestamp=datetime.now(timezone.utc).isoformat(),
+            investigation_id=investigation_id,
+            component="execution_engine",
+            actor="execution_engine",
+            actor_type="system_component",
+            outcome="SUCCESS" if decision == "EXECUTED" else "FAILURE",
+            outcome_detail=f"Execution completed with decision {decision}",
+            payload=ExecutionCompletedPayload(
+                execution_id=exec_id,
+                authorization_id=auth.authorization_id,
+                decision=decision,
+                verified_count=verified_count,
+                total_actions=len(plan.actions),
+                execution_hash=result.execution_hash,
+            ),
+            execution_id=exec_id,
+            plan_id=plan.plan_id,
+            authorization_id=auth.authorization_id,
+            approval_id=auth.approval_id,
+        )
+    except Exception as audit_err:
+        write_emergency_diagnostic(
+            timestamp=datetime.now(timezone.utc).isoformat(),
+            investigation_id=investigation_id,
+            execution_id=exec_id,
+            action_index=-1,
+            action_type="execution_completed",
+            error_type=type(audit_err).__name__,
+            error_code="AUDIT_PERSISTENCE_FAILURE_EXECUTION_COMPLETED",
+        )
+
+    return result

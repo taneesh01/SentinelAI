@@ -12,8 +12,16 @@ Phase 6 Contract:
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
 
+from backend.app.audit.recorder import AuditRecorder
+from backend.app.audit.schemas import (
+    AuditEventType,
+    RiskAssessedPayload,
+)
+from backend.app.audit.store import AuditStore
+from backend.app.execution import consumption
 from backend.app.state.schemas import (
     FindingSeverity,
     SecOpsInvestigationState,
@@ -64,6 +72,38 @@ def synthesizer_node(state: SecOpsInvestigationState) -> dict[str, Any]:
         specialist_counts[finding.specialist] = (
             specialist_counts.get(finding.specialist, 0) + 1
         )
+
+    # Phase 10 Audit Instrumentation (TU2, §8.1)
+    audit_recorder = state.get("audit_recorder")
+    if audit_recorder is None:
+        audit_recorder = AuditRecorder(AuditStore(consumption.DEFAULT_CONSUMPTION_DB_PATH))
+    consumption.ensure_consumption_table(audit_recorder.store.db_path)
+
+    investigation_id = state.get("investigation_id", "unknown")
+    now_str = datetime.now(timezone.utc).isoformat()
+    scoring_version = getattr(risk_assessment, "scoring_version", "v1.0") or "v1.0"
+    payload = RiskAssessedPayload(
+        scoring_version=scoring_version,
+        risk_score=float(risk_assessment.risk_score),
+        risk_level=risk_assessment.risk_level,
+        base_score=float(getattr(risk_assessment, "base_score", 0.0)),
+        corroboration_boost=float(getattr(risk_assessment, "corroboration_boost", 0.0)),
+        degraded=bool(risk_assessment.degraded),
+        conflict_flag=bool(risk_assessment.conflict_flag),
+        findings_count=len(findings),
+    )
+    audit_recorder.emit(
+        event_type=AuditEventType.RISK_ASSESSED,
+        timestamp=now_str,
+        investigation_id=investigation_id,
+        component="synthesizer",
+        actor="synthesizer",
+        actor_type="system_component",
+        outcome="SUCCESS",
+        outcome_detail=f"Deterministic risk assessed: score={risk_assessment.risk_score}, level={risk_assessment.risk_level}",
+        payload=payload,
+        scoring_version=scoring_version,
+    )
 
     # Build enriched SynthesisReport (backward compatible + Phase 6 fields)
     report = SynthesisReport(

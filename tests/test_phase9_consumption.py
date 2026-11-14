@@ -27,6 +27,8 @@ from unittest.mock import patch
 import pytest
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.app.audit.recorder import AuditRecorder
+from backend.app.audit.store import AuditStore
 from backend.app.execution.consumption import (
     DEFAULT_CONSUMPTION_DB_PATH,
     DatabaseLockTimeoutError,
@@ -73,6 +75,13 @@ def db_path(tmp_path):
     path = str(tmp_path / "test_consumption.db")
     ensure_consumption_table(path)
     return path
+
+
+@pytest.fixture()
+def audit_recorder(db_path):
+    store = AuditStore(db_path)
+    store.init_db()
+    return AuditRecorder(store)
 
 
 def _make_approval(approval_id: str = "approval-1") -> MockApproval:
@@ -156,23 +165,23 @@ class TestTableCreation:
 class TestFirstConsumption:
     """First call to atomic_consume_and_authorize succeeds."""
 
-    def test_returns_execution_authorization(self, db_path):
+    def test_returns_execution_authorization(self, db_path, audit_recorder):
         approval = _make_approval()
         plan = _make_plan()
 
         auth = atomic_consume_and_authorize(
-            approval, plan, "inv-1", NOW, db_path=db_path
+            approval, plan, "inv-1", NOW, audit_recorder=audit_recorder, db_path=db_path
         )
 
         assert auth is not None
         assert isinstance(auth, ExecutionAuthorization)
 
-    def test_authorization_fields(self, db_path):
+    def test_authorization_fields(self, db_path, audit_recorder):
         approval = _make_approval("appr-42")
         plan = _make_plan("plan-42", "sha256:xyz", n_actions=3)
 
         auth = atomic_consume_and_authorize(
-            approval, plan, "inv-42", NOW, db_path=db_path
+            approval, plan, "inv-42", NOW, audit_recorder=audit_recorder, db_path=db_path
         )
 
         assert auth.approval_id == "appr-42"
@@ -185,12 +194,12 @@ class TestFirstConsumption:
         # authorization_id is a UUID string
         assert len(auth.authorization_id) > 0
 
-    def test_persisted_row_correct(self, db_path):
+    def test_persisted_row_correct(self, db_path, audit_recorder):
         approval = _make_approval("appr-check")
         plan = _make_plan("plan-check")
 
         atomic_consume_and_authorize(
-            approval, plan, "inv-check", NOW, db_path=db_path
+            approval, plan, "inv-check", NOW, audit_recorder=audit_recorder, db_path=db_path
         )
 
         conn = sqlite3.connect(db_path)
@@ -207,12 +216,12 @@ class TestFirstConsumption:
         assert row[3] == NOW.isoformat()     # consumed_at
         assert row[4] == "execution_engine"  # consumed_by (F7)
 
-    def test_exactly_one_row_inserted(self, db_path):
+    def test_exactly_one_row_inserted(self, db_path, audit_recorder):
         approval = _make_approval("appr-single")
         plan = _make_plan()
 
         atomic_consume_and_authorize(
-            approval, plan, "inv-1", NOW, db_path=db_path
+            approval, plan, "inv-1", NOW, audit_recorder=audit_recorder, db_path=db_path
         )
 
         conn = sqlite3.connect(db_path)
@@ -232,29 +241,29 @@ class TestFirstConsumption:
 class TestDuplicateRejection:
     """Same approval_id cannot be consumed twice."""
 
-    def test_second_attempt_returns_none(self, db_path):
+    def test_second_attempt_returns_none(self, db_path, audit_recorder):
         approval = _make_approval("dup-1")
         plan = _make_plan()
 
         first = atomic_consume_and_authorize(
-            approval, plan, "inv-1", NOW, db_path=db_path
+            approval, plan, "inv-1", NOW, audit_recorder=audit_recorder, db_path=db_path
         )
         second = atomic_consume_and_authorize(
-            approval, plan, "inv-1", NOW, db_path=db_path
+            approval, plan, "inv-1", NOW, audit_recorder=audit_recorder, db_path=db_path
         )
 
         assert first is not None
         assert second is None
 
-    def test_row_count_stays_one_after_duplicate(self, db_path):
+    def test_row_count_stays_one_after_duplicate(self, db_path, audit_recorder):
         approval = _make_approval("dup-row")
         plan = _make_plan()
 
         atomic_consume_and_authorize(
-            approval, plan, "inv-1", NOW, db_path=db_path
+            approval, plan, "inv-1", NOW, audit_recorder=audit_recorder, db_path=db_path
         )
         atomic_consume_and_authorize(
-            approval, plan, "inv-1", NOW, db_path=db_path
+            approval, plan, "inv-1", NOW, audit_recorder=audit_recorder, db_path=db_path
         )
 
         conn = sqlite3.connect(db_path)
@@ -266,14 +275,14 @@ class TestDuplicateRejection:
 
         assert count == 1
 
-    def test_different_approval_ids_both_succeed(self, db_path):
+    def test_different_approval_ids_both_succeed(self, db_path, audit_recorder):
         plan = _make_plan()
 
         a1 = atomic_consume_and_authorize(
-            _make_approval("a1"), plan, "inv-1", NOW, db_path=db_path
+            _make_approval("a1"), plan, "inv-1", NOW, audit_recorder=audit_recorder, db_path=db_path
         )
         a2 = atomic_consume_and_authorize(
-            _make_approval("a2"), plan, "inv-1", NOW, db_path=db_path
+            _make_approval("a2"), plan, "inv-1", NOW, audit_recorder=audit_recorder, db_path=db_path
         )
 
         assert a1 is not None
@@ -289,18 +298,18 @@ class TestDuplicateRejection:
 class TestRollbackOnIntegrityError:
     """IntegrityError rolls back and returns None."""
 
-    def test_rollback_preserves_original_row(self, db_path):
+    def test_rollback_preserves_original_row(self, db_path, audit_recorder):
         approval = _make_approval("rollback-1")
         plan = _make_plan("original-plan")
 
         atomic_consume_and_authorize(
-            approval, plan, "inv-original", NOW, db_path=db_path
+            approval, plan, "inv-original", NOW, audit_recorder=audit_recorder, db_path=db_path
         )
 
         # Attempt with different plan — same approval_id
         plan2 = _make_plan("different-plan")
         result = atomic_consume_and_authorize(
-            approval, plan2, "inv-different", NOW, db_path=db_path
+            approval, plan2, "inv-different", NOW, audit_recorder=audit_recorder, db_path=db_path
         )
         assert result is None
 
@@ -324,62 +333,55 @@ class TestRollbackOnIntegrityError:
 class TestDatabaseLockTimeoutError:
     """SQLite 'locked'/'busy' OperationalError → DatabaseLockTimeoutError."""
 
-    def test_locked_error_translated(self, db_path):
+    def test_locked_error_translated(self, db_path, audit_recorder):
         approval = _make_approval("lock-1")
         plan = _make_plan()
 
-        with patch("backend.app.execution.consumption.sqlite3") as mock_sqlite:
-            mock_conn = mock_sqlite.connect.return_value
+        with patch("backend.app.execution.consumption.create_audit_connection") as mock_conn_fn:
+            mock_conn = mock_conn_fn.return_value
             mock_cursor = mock_conn.cursor.return_value
             mock_cursor.execute.side_effect = sqlite3.OperationalError(
                 "database is locked"
             )
-            # Re-bind the exception classes so isinstance checks work
-            mock_sqlite.IntegrityError = sqlite3.IntegrityError
-            mock_sqlite.OperationalError = sqlite3.OperationalError
 
             with pytest.raises(DatabaseLockTimeoutError, match="lock contention"):
                 atomic_consume_and_authorize(
-                    approval, plan, "inv-1", NOW, db_path=db_path
+                    approval, plan, "inv-1", NOW, audit_recorder=audit_recorder, db_path=db_path
                 )
 
             mock_conn.rollback.assert_called_once()
 
-    def test_busy_error_translated(self, db_path):
+    def test_busy_error_translated(self, db_path, audit_recorder):
         approval = _make_approval("busy-1")
         plan = _make_plan()
 
-        with patch("backend.app.execution.consumption.sqlite3") as mock_sqlite:
-            mock_conn = mock_sqlite.connect.return_value
+        with patch("backend.app.execution.consumption.create_audit_connection") as mock_conn_fn:
+            mock_conn = mock_conn_fn.return_value
             mock_cursor = mock_conn.cursor.return_value
             mock_cursor.execute.side_effect = sqlite3.OperationalError(
                 "database table is busy"
             )
-            mock_sqlite.IntegrityError = sqlite3.IntegrityError
-            mock_sqlite.OperationalError = sqlite3.OperationalError
 
             with pytest.raises(DatabaseLockTimeoutError):
                 atomic_consume_and_authorize(
-                    approval, plan, "inv-1", NOW, db_path=db_path
+                    approval, plan, "inv-1", NOW, audit_recorder=audit_recorder, db_path=db_path
                 )
 
-    def test_other_operational_error_propagated(self, db_path):
+    def test_other_operational_error_propagated(self, db_path, audit_recorder):
         """Non-lock OperationalError re-raised without translation."""
         approval = _make_approval("other-1")
         plan = _make_plan()
 
-        with patch("backend.app.execution.consumption.sqlite3") as mock_sqlite:
-            mock_conn = mock_sqlite.connect.return_value
+        with patch("backend.app.execution.consumption.create_audit_connection") as mock_conn_fn:
+            mock_conn = mock_conn_fn.return_value
             mock_cursor = mock_conn.cursor.return_value
             mock_cursor.execute.side_effect = sqlite3.OperationalError(
                 "disk I/O error"
             )
-            mock_sqlite.IntegrityError = sqlite3.IntegrityError
-            mock_sqlite.OperationalError = sqlite3.OperationalError
 
             with pytest.raises(sqlite3.OperationalError, match="disk I/O error"):
                 atomic_consume_and_authorize(
-                    approval, plan, "inv-1", NOW, db_path=db_path
+                    approval, plan, "inv-1", NOW, audit_recorder=audit_recorder, db_path=db_path
                 )
 
             mock_conn.rollback.assert_called_once()
@@ -393,20 +395,18 @@ class TestDatabaseLockTimeoutError:
 class TestGenericExceptionRollback:
     """Unexpected exceptions roll back and propagate."""
 
-    def test_generic_exception_rolls_back_and_propagates(self, db_path):
+    def test_generic_exception_rolls_back_and_propagates(self, db_path, audit_recorder):
         approval = _make_approval("gen-1")
         plan = _make_plan()
 
-        with patch("backend.app.execution.consumption.sqlite3") as mock_sqlite:
-            mock_conn = mock_sqlite.connect.return_value
+        with patch("backend.app.execution.consumption.create_audit_connection") as mock_conn_fn:
+            mock_conn = mock_conn_fn.return_value
             mock_cursor = mock_conn.cursor.return_value
             mock_cursor.execute.side_effect = RuntimeError("unexpected crash")
-            mock_sqlite.IntegrityError = sqlite3.IntegrityError
-            mock_sqlite.OperationalError = sqlite3.OperationalError
 
             with pytest.raises(RuntimeError, match="unexpected crash"):
                 atomic_consume_and_authorize(
-                    approval, plan, "inv-1", NOW, db_path=db_path
+                    approval, plan, "inv-1", NOW, audit_recorder=audit_recorder, db_path=db_path
                 )
 
             mock_conn.rollback.assert_called_once()
@@ -420,55 +420,51 @@ class TestGenericExceptionRollback:
 class TestConnectionCleanup:
     """Connection is always closed in finally block."""
 
-    def test_connection_closed_on_success(self, db_path):
+    def test_connection_closed_on_success(self, db_path, audit_recorder):
         approval = _make_approval("cleanup-ok")
         plan = _make_plan()
 
-        with patch("backend.app.execution.consumption.sqlite3") as mock_sqlite:
-            mock_conn = mock_sqlite.connect.return_value
+        with patch("backend.app.execution.consumption.create_audit_connection") as mock_conn_fn:
+            mock_conn = mock_conn_fn.return_value
             mock_cursor = mock_conn.cursor.return_value
             mock_cursor.execute.return_value = None
-            mock_sqlite.IntegrityError = sqlite3.IntegrityError
-            mock_sqlite.OperationalError = sqlite3.OperationalError
+            mock_conn.execute.return_value.fetchone.return_value = None
 
             atomic_consume_and_authorize(
-                approval, plan, "inv-1", NOW, db_path=db_path
+                approval, plan, "inv-1", NOW, audit_recorder=audit_recorder, db_path=db_path
             )
 
             mock_conn.close.assert_called_once()
 
-    def test_connection_closed_on_integrity_error(self, db_path):
+    def test_connection_closed_on_integrity_error(self, db_path, audit_recorder):
         approval = _make_approval("cleanup-dup")
         plan = _make_plan()
 
-        with patch("backend.app.execution.consumption.sqlite3") as mock_sqlite:
-            mock_conn = mock_sqlite.connect.return_value
+        with patch("backend.app.execution.consumption.create_audit_connection") as mock_conn_fn:
+            mock_conn = mock_conn_fn.return_value
             mock_cursor = mock_conn.cursor.return_value
             mock_cursor.execute.side_effect = sqlite3.IntegrityError("UNIQUE")
-            mock_sqlite.IntegrityError = sqlite3.IntegrityError
-            mock_sqlite.OperationalError = sqlite3.OperationalError
+            mock_conn.execute.return_value.fetchone.return_value = (1,)
 
             result = atomic_consume_and_authorize(
-                approval, plan, "inv-1", NOW, db_path=db_path
+                approval, plan, "inv-1", NOW, audit_recorder=audit_recorder, db_path=db_path
             )
 
             assert result is None
             mock_conn.close.assert_called_once()
 
-    def test_connection_closed_on_generic_exception(self, db_path):
+    def test_connection_closed_on_generic_exception(self, db_path, audit_recorder):
         approval = _make_approval("cleanup-err")
         plan = _make_plan()
 
-        with patch("backend.app.execution.consumption.sqlite3") as mock_sqlite:
-            mock_conn = mock_sqlite.connect.return_value
+        with patch("backend.app.execution.consumption.create_audit_connection") as mock_conn_fn:
+            mock_conn = mock_conn_fn.return_value
             mock_cursor = mock_conn.cursor.return_value
             mock_cursor.execute.side_effect = ValueError("bad")
-            mock_sqlite.IntegrityError = sqlite3.IntegrityError
-            mock_sqlite.OperationalError = sqlite3.OperationalError
 
             with pytest.raises(ValueError):
                 atomic_consume_and_authorize(
-                    approval, plan, "inv-1", NOW, db_path=db_path
+                    approval, plan, "inv-1", NOW, audit_recorder=audit_recorder, db_path=db_path
                 )
 
             mock_conn.close.assert_called_once()
@@ -487,7 +483,7 @@ class TestConcurrentConsumption:
     NOT distributed/multi-host execution (contract scope).
     """
 
-    def test_exec_conc1_exactly_one_winner(self, db_path):
+    def test_exec_conc1_exactly_one_winner(self, db_path, audit_recorder):
         approval = _make_approval("conc-race")
         plan = _make_plan()
         results: list[ExecutionAuthorization | None] = [None, None]
@@ -498,7 +494,7 @@ class TestConcurrentConsumption:
             try:
                 barrier.wait()
                 results[index] = atomic_consume_and_authorize(
-                    approval, plan, "inv-conc", NOW, db_path=db_path
+                    approval, plan, "inv-conc", NOW, audit_recorder=audit_recorder, db_path=db_path
                 )
             except Exception as e:
                 errors[index] = e
