@@ -38,6 +38,12 @@ class Settings(BaseSettings):
     server_lock_path: str = "./.server.lock"
     initial_admin_password: str | None = None
     shutdown_timeout_seconds: float = 15.0
+    cors_allowed_origins: list[str] = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ]
 
 
 @lru_cache

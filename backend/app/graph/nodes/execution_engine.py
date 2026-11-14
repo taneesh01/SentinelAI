@@ -52,8 +52,9 @@ def execution_engine_node(state: dict[str, Any]) -> dict[str, Any]:
     plan = None
     investigation_id = "unknown"
     auth = None
+    audit_db = consumption.get_effective_audit_db_path()
     audit_recorder = state.get("audit_recorder") or AuditRecorder(
-        AuditStore(consumption.DEFAULT_CONSUMPTION_DB_PATH)
+        AuditStore(audit_db)
     )
 
     try:

@@ -9,7 +9,7 @@ Locked Contract v1.5 §8.2:
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from backend.app.audit.query import AuditQuery, InvestigationAuditTrail
 from backend.app.audit.schemas import AuditEvent
@@ -69,6 +69,24 @@ async def verify_chain(
     db_path = settings.audit_db_path or DEFAULT_AUDIT_DB_PATH
     query = AuditQuery(db_path)
     return query.verify_global_chain()
+
+
+@router.get("/events", response_model=list[AuditEvent])
+async def list_recent_events(
+    limit: int = Query(default=20, ge=1, le=100, description="Max events to return"),
+    current_user: UserRecord = Depends(require_permission(Permission.AUDIT_READ)),
+) -> list[AuditEvent]:
+    """Retrieve most recent audit events across investigations with hash chain verification."""
+    settings = get_settings()
+    db_path = settings.audit_db_path or DEFAULT_AUDIT_DB_PATH
+    query = AuditQuery(db_path)
+    try:
+        return query.get_recent_events(limit=limit)
+    except AuditIntegrityError as e:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Audit chain integrity failure: {str(e)}",
+        )
 
 
 @router.get("/events/{event_id}", response_model=AuditEvent)

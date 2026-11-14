@@ -14,9 +14,12 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager
+import os
 from typing import Any, AsyncGenerator
 
 from fastapi import FastAPI, Request, Response, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from backend.app.api.approvals import router as approvals_router
@@ -82,7 +85,19 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
-        response.headers["Content-Security-Policy"] = "default-src 'none'"
+        # Preserve default-src 'none' on API and test routes; allow restrictive SPA CSP on UI routes
+        if request.url.path.startswith(("/ui", "/assets")) or request.url.path in ("/", "/index.html"):
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; "
+                "script-src 'self' 'unsafe-inline'; "
+                "style-src 'self' 'unsafe-inline'; "
+                "img-src 'self' data:; "
+                "connect-src 'self' http://localhost:* http://127.0.0.1:*; "
+                "font-src 'self' data:; "
+                "frame-ancestors 'none';"
+            )
+        else:
+            response.headers["Content-Security-Policy"] = "default-src 'none'"
         return response
 
 
@@ -91,6 +106,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Lifespan context manager orchestrating startup reconciliation and graceful shutdown."""
     settings = get_settings()
     db_path = settings.audit_db_path or DEFAULT_AUDIT_DB_PATH
+
+    # 0. Reset shutdown state on startup (§6.1)
+    set_shutting_down(False)
 
     # 1. Establish process exclusivity (§6.1, T11-API9)
     try:
@@ -112,6 +130,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             init_registry_db(conn)
         finally:
             conn.close()
+
+        # 3c. Initialize shared graph with configured checkpointer
+        from backend.app.graph.service import reset_shared_graph
+        reset_shared_graph()
 
         # 4. Deterministic startup reconciliation sweep (§6.3)
         reconcile_startup_claims(db_path)
@@ -170,6 +192,13 @@ def create_app() -> FastAPI:
     # Middleware registration
     app_instance.add_middleware(SecurityHeadersMiddleware)
     app_instance.add_middleware(BodySizeLimitMiddleware)
+    app_instance.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_allowed_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
     # Mount sub-routers
     app_instance.include_router(auth_router)
@@ -178,6 +207,13 @@ def create_app() -> FastAPI:
     app_instance.include_router(approvals_router)
     app_instance.include_router(audit_router)
     app_instance.include_router(stats_router)
+
+    # Mount production frontend if dist directory exists
+    frontend_dist = os.path.abspath(
+        os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "frontend", "dist")
+    )
+    if os.path.isdir(frontend_dist):
+        app_instance.mount("/ui", StaticFiles(directory=frontend_dist, html=True), name="ui")
 
     @app_instance.get("/health")
     def health() -> dict:

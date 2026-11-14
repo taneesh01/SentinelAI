@@ -76,7 +76,8 @@ def synthesizer_node(state: SecOpsInvestigationState) -> dict[str, Any]:
     # Phase 10 Audit Instrumentation (TU2, §8.1)
     audit_recorder = state.get("audit_recorder")
     if audit_recorder is None:
-        audit_recorder = AuditRecorder(AuditStore(consumption.DEFAULT_CONSUMPTION_DB_PATH))
+        audit_db = consumption.get_effective_audit_db_path()
+        audit_recorder = AuditRecorder(AuditStore(audit_db))
     consumption.ensure_consumption_table(audit_recorder.store.db_path)
 
     investigation_id = state.get("investigation_id", "unknown")

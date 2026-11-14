@@ -344,7 +344,10 @@ def execute_authorized_plan(
         targets = _default_targets()
 
     if audit_recorder is None:
-        audit_recorder = AuditRecorder(AuditStore(DEFAULT_CONSUMPTION_DB_PATH))
+        from backend.app.execution.consumption import get_effective_audit_db_path
+
+        db_path = get_effective_audit_db_path()
+        audit_recorder = AuditRecorder(AuditStore(db_path))
         audit_recorder.store.init_db()
 
     exec_id = execution_id or str(uuid.uuid4())

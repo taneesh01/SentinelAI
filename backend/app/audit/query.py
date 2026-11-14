@@ -148,3 +148,25 @@ class AuditQuery:
             return event
         finally:
             conn.close()
+
+    def get_recent_events(self, limit: int = 50) -> list[AuditEvent]:
+        """Retrieve recent audit events across investigations under a consistent read snapshot."""
+        conn = create_audit_connection(self.db_path)
+        try:
+            conn.execute("BEGIN;")
+            verification = self.verify_global_chain(conn=conn)
+            if not verification.verified:
+                raise AuditIntegrityError(
+                    f"Global hash chain verification failed: {'; '.join(verification.violations)}"
+                )
+
+            cursor = conn.execute(
+                "SELECT * FROM audit_events ORDER BY sequence_number DESC LIMIT ?;",
+                (limit,),
+            )
+            rows = cursor.fetchall()
+            events = [self.store._row_to_event(r) for r in rows]
+            conn.rollback()
+            return events
+        finally:
+            conn.close()

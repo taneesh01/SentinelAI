@@ -189,6 +189,7 @@ def _record_investigation_in_registry(
             actions_summary=actions_summary,
             valid_until=valid_until,
         )
+        conn.commit()
     finally:
         conn.close()
 
@@ -374,9 +375,23 @@ async def get_investigation(
         )
 
     is_pending = snapshot.next == ("approval_gate",)
+
+    # Use authoritative status from investigation_registry if available
+    settings = get_settings()
+    db_path = settings.audit_db_path or DEFAULT_AUDIT_DB_PATH
+    conn = create_audit_connection(db_path)
+    reg_status = None
+    try:
+        cur = conn.execute("SELECT status FROM investigation_registry WHERE investigation_id = ?;", (investigation_id,))
+        row = cur.fetchone()
+        if row:
+            reg_status = row[0]
+    finally:
+        conn.close()
+
     return {
         "investigation_id": investigation_id,
-        "status": "pending_approval" if is_pending else "completed",
+        "status": reg_status or ("pending_approval" if is_pending else "completed"),
         "next": list(snapshot.next),
         "next_nodes": list(snapshot.next),
         "values": {

@@ -31,6 +31,18 @@ if TYPE_CHECKING:
 
 DEFAULT_CONSUMPTION_DB_PATH = "approval_consumption.db"
 
+
+def get_effective_audit_db_path(db_path: str | None = None) -> str:
+    """Return effective audit database path, respecting test monkeypatching and Phase 11/12 settings."""
+    if db_path:
+        return db_path
+    if DEFAULT_CONSUMPTION_DB_PATH != "approval_consumption.db":
+        return DEFAULT_CONSUMPTION_DB_PATH
+    from backend.app.core.config import get_settings
+
+    return get_settings().audit_db_path or DEFAULT_CONSUMPTION_DB_PATH
+
+
 # ── Table DDL (§5) ───────────────────────────────────────────────────
 
 _CREATE_TABLE_SQL = """\
@@ -59,7 +71,7 @@ def ensure_consumption_table(db_path: str | None = None) -> None:
     """Create the approval_consumption and audit_events tables if they do not already exist."""
     from backend.app.audit.store import AuditStore
 
-    target_db = db_path or DEFAULT_CONSUMPTION_DB_PATH
+    target_db = get_effective_audit_db_path(db_path)
     conn = create_audit_connection(target_db)
     try:
         conn.execute(_CREATE_TABLE_SQL)
@@ -103,7 +115,7 @@ def atomic_consume_and_authorize(
         if hasattr(audit_recorder, "store") and audit_recorder.store.db_path:
             target_db = audit_recorder.store.db_path
         else:
-            target_db = DEFAULT_CONSUMPTION_DB_PATH
+            target_db = get_effective_audit_db_path()
 
     conn = create_audit_connection(target_db)
     try:
