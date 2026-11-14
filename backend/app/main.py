@@ -23,8 +23,9 @@ from backend.app.api.approvals import router as approvals_router
 from backend.app.api.audit import router as audit_router
 from backend.app.api.auth import router as auth_router
 from backend.app.api.investigations import router as investigations_router
+from backend.app.api.stats import router as stats_router
 from backend.app.api.users import router as users_router
-from backend.app.audit.store import DEFAULT_AUDIT_DB_PATH
+from backend.app.audit.store import DEFAULT_AUDIT_DB_PATH, create_audit_connection
 from backend.app.auth.store import (
     bootstrap_admin,
     init_auth_db,
@@ -41,6 +42,7 @@ from backend.app.execution.ownership import (
     wait_for_all_workers_drain,
 )
 from backend.app.graph.service import close_shared_checkpointer
+from backend.app.registry.store import init_registry_db
 
 MAX_BODY_BYTES = 1024 * 1024  # 1 MB (§8.1, T11-BOUND1)
 
@@ -103,6 +105,13 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
         # 3. Initialize Phase 11 auth tables and verify WAL mode (§2.3)
         init_auth_db(db_path)
+
+        # 3b. Initialize Phase 12 investigation registry table and indexes
+        conn = create_audit_connection(db_path)
+        try:
+            init_registry_db(conn)
+        finally:
+            conn.close()
 
         # 4. Deterministic startup reconciliation sweep (§6.3)
         reconcile_startup_claims(db_path)
@@ -168,6 +177,7 @@ def create_app() -> FastAPI:
     app_instance.include_router(investigations_router)
     app_instance.include_router(approvals_router)
     app_instance.include_router(audit_router)
+    app_instance.include_router(stats_router)
 
     @app_instance.get("/health")
     def health() -> dict:

@@ -514,6 +514,27 @@ def change_password_and_rotate_session(
 # ── Startup Reconciliation Sweep (§6.3, §6.4) ─────────────────────────
 
 
+def _safe_update_registry_status(
+    conn: sqlite3.Connection,
+    inv_id: str,
+    status: str,
+    summary: str,
+    now_str: str,
+) -> None:
+    has_reg = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='investigation_registry';"
+    ).fetchone()
+    if has_reg:
+        conn.execute(
+            """
+            UPDATE investigation_registry
+            SET status = ?, completed_at = ?, outcome_summary = ?, updated_at = ?
+            WHERE investigation_id = ?;
+            """,
+            (status, now_str, summary, now_str, inv_id),
+        )
+
+
 def reconcile_startup_claims(db_path: str = DEFAULT_AUDIT_DB_PATH) -> int:
     """Deterministic startup reconciliation sweep resolving incomplete claims from previous runs.
 
@@ -547,6 +568,9 @@ def reconcile_startup_claims(db_path: str = DEFAULT_AUDIT_DB_PATH) -> int:
                     """,
                     (now_str, row["investigation_id"]),
                 )
+                _safe_update_registry_status(
+                    conn, row["investigation_id"], "indeterminate", "AUDIT_CHAIN_INTEGRITY_FAILURE", now_str
+                )
                 reconciled_count += 1
             conn.commit()
             return reconciled_count
@@ -573,6 +597,9 @@ def reconcile_startup_claims(db_path: str = DEFAULT_AUDIT_DB_PATH) -> int:
                     """,
                     (now_str, inv_id),
                 )
+                _safe_update_registry_status(
+                    conn, inv_id, "indeterminate", "MULTIPLE_CONSUMPTIONS_DETECTED", now_str
+                )
                 reconciled_count += 1
                 continue
 
@@ -593,6 +620,9 @@ def reconcile_startup_claims(db_path: str = DEFAULT_AUDIT_DB_PATH) -> int:
                     """,
                     (completed_event.approval_id, now_str, summary, inv_id),
                 )
+                _safe_update_registry_status(
+                    conn, inv_id, "completed", summary, now_str
+                )
                 reconciled_count += 1
                 continue
 
@@ -606,6 +636,9 @@ def reconcile_startup_claims(db_path: str = DEFAULT_AUDIT_DB_PATH) -> int:
                     WHERE investigation_id = ?;
                     """,
                     (rejected_event.approval_id, now_str, inv_id),
+                )
+                _safe_update_registry_status(
+                    conn, inv_id, "rejected", "REJECTED_BY_APPROVER", now_str
                 )
                 reconciled_count += 1
                 continue
@@ -629,6 +662,9 @@ def reconcile_startup_claims(db_path: str = DEFAULT_AUDIT_DB_PATH) -> int:
                     """,
                     (auth_id, now_str, summary, inv_id),
                 )
+                _safe_update_registry_status(
+                    conn, inv_id, "indeterminate", summary, now_str
+                )
                 reconciled_count += 1
                 continue
 
@@ -644,6 +680,9 @@ def reconcile_startup_claims(db_path: str = DEFAULT_AUDIT_DB_PATH) -> int:
                 WHERE investigation_id = ?;
                 """,
                 (stamped_id, now_str, inv_id),
+            )
+            _safe_update_registry_status(
+                conn, inv_id, "indeterminate", "CHECKPOINT_LOST_ON_PROCESS_EXIT", now_str
             )
             reconciled_count += 1
 

@@ -1,23 +1,27 @@
 """
-Phase 11 Investigation API Endpoints.
+Phase 11 & Phase 12 Investigation API Endpoints.
 
-Locked Contract v1.5 §8.2:
+Locked Contract v1.5 §8.2 & Phase 12 Slice 2:
 - POST /investigations & POST /investigate: Trigger SecOps investigation workflow.
-- GET /investigations/{id}: Query paused or completed investigation state.
+- GET /investigations: Paginated investigation listing with status, risk, and date range filters.
+- GET /investigations/{id}: Query paused or completed investigation state snapshot.
 """
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timezone
 import json
-import uuid
 from typing import Any
+import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status as http_status
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.app.audit.store import DEFAULT_AUDIT_DB_PATH, create_audit_connection
 from backend.app.auth.dependencies import require_permission
 from backend.app.auth.rate_limiter import enforce_investigation_rate_limit
 from backend.app.auth.schemas import Permission, UserRecord
+from backend.app.core.config import get_settings
 from backend.app.execution.ownership import (
     get_investigation_lock,
     is_shutting_down,
@@ -27,6 +31,15 @@ from backend.app.execution.ownership import (
     wait_for_worker_disengage,
 )
 from backend.app.graph.service import get_shared_graph
+from backend.app.registry.schemas import (
+    InvestigationStatus,
+    PaginatedInvestigationsResponse,
+)
+from backend.app.registry.store import (
+    ensure_registry_table,
+    query_investigations,
+    record_investigation_start,
+)
 
 router = APIRouter(tags=["Investigations"])
 
@@ -46,7 +59,7 @@ def _validate_raw_payload_size(raw_payload: dict[str, Any]) -> None:
     serialized = json.dumps(raw_payload)
     if len(serialized.encode("utf-8")) > 65536:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=http_status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Payload size exceeds 64 KB limit.",
         )
 
@@ -54,7 +67,6 @@ def _validate_raw_payload_size(raw_payload: dict[str, Any]) -> None:
 def _run_initial_investigation_sync(initial_state: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
     """Synchronous execution of investigation graph until first interrupt."""
     graph = get_shared_graph()
-    # Run graph until interrupt at approval_gate
     for _ in graph.stream(initial_state, config):
         pass
     snapshot = graph.get_state(config)
@@ -64,6 +76,123 @@ def _run_initial_investigation_sync(initial_state: dict[str, Any], config: dict[
     }
 
 
+def _record_failed_investigation_in_registry(
+    inv_id: str,
+    event_type: str,
+    error: Exception,
+) -> None:
+    """Record initial synchronous execution failure in the investigation registry (§F12-S2-05)."""
+    settings = get_settings()
+    db_path = settings.audit_db_path or DEFAULT_AUDIT_DB_PATH
+    conn = create_audit_connection(db_path)
+    try:
+        ensure_registry_table(conn)
+        now_str = datetime.now(timezone.utc).isoformat()
+        err_summary = f"EXECUTION_ERROR: {type(error).__name__}: {str(error)}"
+        conn.execute(
+            """
+            INSERT INTO investigation_registry (
+                investigation_id, event_type, status, created_at, updated_at, completed_at, outcome_summary
+            ) VALUES (?, ?, 'failed', ?, ?, ?, ?)
+            ON CONFLICT(investigation_id) DO UPDATE SET
+                status = 'failed',
+                updated_at = excluded.updated_at,
+                completed_at = excluded.completed_at,
+                outcome_summary = excluded.outcome_summary;
+            """,
+            (inv_id, event_type, now_str, now_str, now_str, err_summary),
+        )
+    finally:
+        conn.close()
+
+
+def _record_investigation_in_registry(
+    inv_id: str,
+    event_type: str,
+    is_pending: bool,
+    values: dict[str, Any],
+) -> None:
+    """Persist investigation projection in the durable investigation_registry table."""
+    settings = get_settings()
+    db_path = settings.audit_db_path or DEFAULT_AUDIT_DB_PATH
+    conn = create_audit_connection(db_path)
+    try:
+        ensure_registry_table(conn)
+        plan = values.get("response_plan")
+        risk_assessment = values.get("risk_assessment")
+
+        plan_id = None
+        content_hash = None
+        risk_level = None
+        risk_score = None
+        actions_summary: list[dict[str, Any]] = []
+        valid_until = None
+
+        if plan:
+            if isinstance(plan, dict):
+                plan_id = plan.get("plan_id")
+                content_hash = plan.get("content_hash")
+                risk_level = plan.get("risk_level")
+                risk_score = plan.get("risk_score")
+                valid_until = plan.get("valid_until")
+                raw_actions = plan.get("actions", [])
+                actions_summary = [
+                    {
+                        "action_index": a.get("action_index") if isinstance(a, dict) else getattr(a, "action_index", 0),
+                        "action_type": a.get("action_type") if isinstance(a, dict) else getattr(a, "action_type", ""),
+                        "action_class": a.get("action_class") if isinstance(a, dict) else getattr(a, "action_class", ""),
+                        "target_namespace": a.get("target_namespace") if isinstance(a, dict) else getattr(a, "target_namespace", ""),
+                        "targets": a.get("targets") if isinstance(a, dict) else getattr(a, "targets", []),
+                        "rationale": a.get("rationale") if isinstance(a, dict) else getattr(a, "rationale", ""),
+                        "priority": a.get("priority") if isinstance(a, dict) else getattr(a, "priority", 1),
+                        "validation_decision": a.get("validation_decision") if isinstance(a, dict) else getattr(a, "validation_decision", "APPROVED"),
+                    }
+                    for a in raw_actions
+                ]
+            else:
+                plan_id = getattr(plan, "plan_id", None)
+                content_hash = getattr(plan, "content_hash", None)
+                risk_level = getattr(plan, "risk_level", None)
+                risk_score = getattr(plan, "risk_score", None)
+                valid_until = getattr(plan, "valid_until", None)
+                raw_actions = getattr(plan, "actions", [])
+                actions_summary = [
+                    {
+                        "action_index": getattr(a, "action_index", 0),
+                        "action_type": getattr(a, "action_type", ""),
+                        "action_class": getattr(a, "action_class", ""),
+                        "target_namespace": getattr(a, "target_namespace", ""),
+                        "targets": list(getattr(a, "targets", [])),
+                        "rationale": getattr(a, "rationale", ""),
+                        "priority": getattr(a, "priority", 1),
+                        "validation_decision": getattr(a, "validation_decision", "APPROVED"),
+                    }
+                    for a in raw_actions
+                ]
+        elif risk_assessment:
+            if isinstance(risk_assessment, dict):
+                risk_level = risk_assessment.get("risk_level")
+                risk_score = risk_assessment.get("risk_score")
+            else:
+                risk_level = getattr(risk_assessment, "risk_level", None)
+                risk_score = getattr(risk_assessment, "risk_score", None)
+
+        record_investigation_start(
+            conn=conn,
+            investigation_id=inv_id,
+            event_type=event_type,
+            status="pending_approval" if is_pending else "completed",
+            risk_level=risk_level,
+            risk_score=float(risk_score) if risk_score is not None else None,
+            plan_id=plan_id,
+            content_hash=content_hash,
+            actions_summary=actions_summary,
+            valid_until=valid_until,
+        )
+    finally:
+        conn.close()
+
+
 async def _handle_investigation_trigger(
     payload: InvestigationTriggerRequest,
     current_user: UserRecord,
@@ -71,7 +200,7 @@ async def _handle_investigation_trigger(
     # 0. Check shutdown state
     if is_shutting_down():
         raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            status_code=http_status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="SERVER_SHUTTING_DOWN: Server is shutting down and cannot accept new investigations.",
         )
 
@@ -86,7 +215,7 @@ async def _handle_investigation_trigger(
 
     if inv_lock.locked() or is_worker_active(inv_id):
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
+            status_code=http_status.HTTP_409_CONFLICT,
             detail="INVESTIGATION_EXECUTION_IN_PROGRESS: An execution is already running for this investigation.",
         )
 
@@ -107,10 +236,19 @@ async def _handle_investigation_trigger(
                 register_worker_done(inv_id)
 
         # Execute synchronously in worker thread to avoid blocking event loop
-        result = await asyncio.to_thread(_sync_worker)
+        try:
+            result = await asyncio.to_thread(_sync_worker)
+        except Exception as e:
+            # Execution failure: record failed investigation in registry (§F12-S2-05)
+            _record_failed_investigation_in_registry(
+                inv_id=inv_id,
+                event_type=payload.event_type,
+                error=e,
+            )
+            raise
 
         is_pending = result["next"] == ("approval_gate",)
-        return {
+        response_data = {
             "investigation_id": inv_id,
             "status": "pending_approval" if is_pending else "completed",
             "next": list(result["next"]),
@@ -119,12 +257,17 @@ async def _handle_investigation_trigger(
                 k: v for k, v in result["values"].items() if k not in ("audit_recorder",)
             },
         }
+
+        # Authoritative registry recording
+        _record_investigation_in_registry(inv_id, payload.event_type, is_pending, result["values"])
+
+        return response_data
     finally:
         await wait_for_worker_disengage(inv_id)
         inv_lock.release()
 
 
-@router.post("/investigations", status_code=status.HTTP_200_OK)
+@router.post("/investigations", status_code=http_status.HTTP_200_OK)
 async def create_investigation(
     payload: InvestigationTriggerRequest,
     current_user: UserRecord = Depends(require_permission(Permission.INVESTIGATIONS_CREATE)),
@@ -133,13 +276,85 @@ async def create_investigation(
     return await _handle_investigation_trigger(payload, current_user)
 
 
-@router.post("/investigate", status_code=status.HTTP_200_OK)
+@router.post("/investigate", status_code=http_status.HTTP_200_OK)
 async def investigate_alias(
     payload: InvestigationTriggerRequest,
     current_user: UserRecord = Depends(require_permission(Permission.INVESTIGATIONS_CREATE)),
 ) -> dict[str, Any]:
     """Route alias for /investigations."""
     return await _handle_investigation_trigger(payload, current_user)
+
+
+@router.get("/investigations", response_model=PaginatedInvestigationsResponse)
+async def list_investigations(
+    limit: int = Query(default=20, ge=1, le=100, description="Page limit (1-100)"),
+    offset: int = Query(default=0, ge=0, description="Page offset (>= 0)"),
+    status: str | None = Query(default=None, description="Filter by investigation status"),
+    risk_level: str | None = Query(default=None, description="Filter by risk level"),
+    severity: str | None = Query(default=None, description="Alias for risk_level"),
+    created_after: str | None = Query(default=None, description="Filter investigations created on or after ISO datetime"),
+    created_before: str | None = Query(default=None, description="Filter investigations created on or before ISO datetime"),
+    current_user: UserRecord = Depends(require_permission(Permission.INVESTIGATIONS_READ)),
+) -> PaginatedInvestigationsResponse:
+    """Query paginated list of investigations with optional filters and deterministic ordering."""
+    valid_statuses = {"pending_approval", "completed", "rejected", "failed", "indeterminate"}
+    if status is not None and status.lower() not in valid_statuses:
+        raise HTTPException(
+            status_code=http_status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"Invalid status filter '{status}'. Supported: {', '.join(sorted(valid_statuses))}.",
+        )
+
+    target_risk = risk_level or severity
+    valid_risks = {"low", "medium", "high", "critical"}
+    if target_risk is not None and target_risk.lower() not in valid_risks:
+        raise HTTPException(
+            status_code=http_status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"Invalid risk/severity filter '{target_risk}'. Supported: {', '.join(sorted(valid_risks))}.",
+        )
+
+    after_iso = None
+    if created_after is not None:
+        try:
+            dt = datetime.fromisoformat(created_after.replace("Z", "+00:00"))
+            after_iso = dt.astimezone(timezone.utc).isoformat()
+        except ValueError:
+            raise HTTPException(
+                status_code=http_status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"Invalid ISO 8601 datetime format for 'created_after': '{created_after}'.",
+            )
+
+    before_iso = None
+    if created_before is not None:
+        try:
+            dt = datetime.fromisoformat(created_before.replace("Z", "+00:00"))
+            before_iso = dt.astimezone(timezone.utc).isoformat()
+        except ValueError:
+            raise HTTPException(
+                status_code=http_status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"Invalid ISO 8601 datetime format for 'created_before': '{created_before}'.",
+            )
+
+    settings = get_settings()
+    db_path = settings.audit_db_path or DEFAULT_AUDIT_DB_PATH
+    conn = create_audit_connection(db_path)
+    try:
+        total, items = query_investigations(
+            conn=conn,
+            limit=limit,
+            offset=offset,
+            status=status.lower() if status else None,
+            risk_level=target_risk.lower() if target_risk else None,
+            created_after=after_iso,
+            created_before=before_iso,
+        )
+        return PaginatedInvestigationsResponse(
+            total=total,
+            limit=limit,
+            offset=offset,
+            items=items,
+        )
+    finally:
+        conn.close()
 
 
 @router.get("/investigations/{investigation_id}")
@@ -154,7 +369,7 @@ async def get_investigation(
 
     if not snapshot or not snapshot.values:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
+            status_code=http_status.HTTP_404_NOT_FOUND,
             detail=f"Investigation '{investigation_id}' not found.",
         )
 

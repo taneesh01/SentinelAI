@@ -13,7 +13,7 @@ import asyncio
 from datetime import datetime, timezone
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from langgraph.types import Command
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -35,6 +35,11 @@ from backend.app.execution.ownership import (
 )
 from backend.app.execution.schemas import ExecutionResult
 from backend.app.graph.service import get_shared_graph
+from backend.app.registry.schemas import PaginatedPendingApprovalsResponse
+from backend.app.registry.store import (
+    query_pending_approvals,
+    update_investigation_status,
+)
 
 router = APIRouter(tags=["Approvals"])
 
@@ -100,9 +105,10 @@ def _sync_resume_graph_worker(
             final_status = "REJECTED"
             summary = "REJECTED_BY_APPROVER"
 
-        # Record terminal state in SQLite from the worker thread
+        # Record terminal state in SQLite atomically from the worker thread (§F12-S2-03)
         conn = create_audit_connection(db_path)
         try:
+            conn.execute("BEGIN IMMEDIATE;")
             conn.execute(
                 """
                 UPDATE investigation_approvals
@@ -111,6 +117,18 @@ def _sync_resume_graph_worker(
                 """,
                 (final_status, stamped_approval_id, completed_at, summary, investigation_id),
             )
+            reg_status = "completed" if final_status == "COMPLETED" else ("rejected" if final_status == "REJECTED" else "failed")
+            update_investigation_status(
+                conn=conn,
+                investigation_id=investigation_id,
+                status=reg_status,
+                outcome_summary=summary,
+                completed_at=completed_at,
+            )
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
         finally:
             conn.close()
 
@@ -124,15 +142,28 @@ def _sync_resume_graph_worker(
     except Exception as e:
         conn = create_audit_connection(db_path)
         try:
+            conn.execute("BEGIN IMMEDIATE;")
             err_summary = f"EXECUTION_ERROR: {type(e).__name__}: {str(e)}"
+            completed_at = datetime.now(timezone.utc).isoformat()
             conn.execute(
                 """
                 UPDATE investigation_approvals
                 SET status = 'FAILED', completed_at = ?, outcome_summary = ?
                 WHERE investigation_id = ? AND status IN ('CLAIMED', 'RESUMED');
                 """,
-                (datetime.now(timezone.utc).isoformat(), err_summary, investigation_id),
+                (completed_at, err_summary, investigation_id),
             )
+            update_investigation_status(
+                conn=conn,
+                investigation_id=investigation_id,
+                status="failed",
+                outcome_summary=err_summary,
+                completed_at=completed_at,
+            )
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
         finally:
             conn.close()
         raise
@@ -297,6 +328,32 @@ async def _handle_approval_decision(
         if lock_held:
             inv_lock.release()
         raise
+
+
+@router.get("/approvals/pending", response_model=PaginatedPendingApprovalsResponse)
+async def list_pending_approvals(
+    limit: int = Query(default=20, ge=1, le=100, description="Page limit (1-100)"),
+    offset: int = Query(default=0, ge=0, description="Page offset (>= 0)"),
+    current_user: UserRecord = Depends(require_permission(Permission.APPROVALS_DECIDE)),
+) -> PaginatedPendingApprovalsResponse:
+    """List all investigations currently awaiting human approval decision.
+
+    Strictly read-only: does not claim, mutate, or consume approvals.
+    Requires APPROVALS_DECIDE permission (Security Approver or Administrator).
+    """
+    settings = get_settings()
+    db_path = settings.audit_db_path or DEFAULT_AUDIT_DB_PATH
+    conn = create_audit_connection(db_path)
+    try:
+        total, items = query_pending_approvals(conn, limit=limit, offset=offset)
+        return PaginatedPendingApprovalsResponse(
+            total=total,
+            limit=limit,
+            offset=offset,
+            items=items,
+        )
+    finally:
+        conn.close()
 
 
 @router.post("/investigations/{investigation_id}/approve", status_code=status.HTTP_200_OK)
