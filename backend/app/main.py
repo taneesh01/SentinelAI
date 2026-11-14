@@ -35,8 +35,12 @@ from backend.app.execution.consumption import ensure_consumption_table
 from backend.app.execution.ownership import (
     _active_execution_tasks,
     acquire_process_exclusivity,
+    has_active_workers,
     release_process_exclusivity,
+    set_shutting_down,
+    wait_for_all_workers_drain,
 )
+from backend.app.graph.service import close_shared_checkpointer
 
 MAX_BODY_BYTES = 1024 * 1024  # 1 MB (§8.1, T11-BOUND1)
 
@@ -51,7 +55,7 @@ class BodySizeLimitMiddleware(BaseHTTPMiddleware):
                 if int(content_length) > MAX_BODY_BYTES:
                     return Response(
                         content='{"detail": "Request body exceeds 1 MB limit."}',
-                        status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                        status_code=status.HTTP_413_CONTENT_TOO_LARGE,
                         media_type="application/json",
                     )
             except ValueError:
@@ -62,7 +66,7 @@ class BodySizeLimitMiddleware(BaseHTTPMiddleware):
         if len(body) > MAX_BODY_BYTES:
             return Response(
                 content='{"detail": "Request body exceeds 1 MB limit."}',
-                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
                 media_type="application/json",
             )
 
@@ -114,15 +118,30 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         yield
 
     finally:
-        # 6. Graceful shutdown: wait up to shutdown_timeout_seconds for active tasks (§6.1)
+        # 6. Stop accepting new execution work
+        set_shutting_down(True)
+
+        # 7. Graceful shutdown: wait up to shutdown_timeout_seconds for active tasks (§6.1)
         if _active_execution_tasks:
             tasks = list(_active_execution_tasks)
             _, pending = await asyncio.wait(tasks, timeout=settings.shutdown_timeout_seconds)
             for t in pending:
                 t.cancel()
 
-        # 7. Release process exclusivity lock
-        release_process_exclusivity()
+        # 8. Drain synchronous worker threads up to shutdown_timeout_seconds
+        workers_drained = await wait_for_all_workers_drain(timeout=settings.shutdown_timeout_seconds)
+
+        # 9. Fail-closed verification: Never close checkpointer or release lock if workers remain active
+        if not workers_drained or has_active_workers():
+            import logging
+            logging.getLogger("sentinelai.lifecycle").error(
+                "SHUTDOWN_DRAIN_TIMEOUT: Active worker threads could not be drained within timeout. "
+                "Failing closed: preserving SQLite connection and retaining process exclusivity lock."
+            )
+        else:
+            # All workers cleanly disengaged; safe to close checkpointer and release process lock
+            close_shared_checkpointer()
+            release_process_exclusivity()
 
 
 def create_app() -> FastAPI:

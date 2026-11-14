@@ -18,7 +18,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from backend.app.auth.dependencies import require_permission
 from backend.app.auth.rate_limiter import enforce_investigation_rate_limit
 from backend.app.auth.schemas import Permission, UserRecord
-from backend.app.execution.ownership import get_investigation_lock
+from backend.app.execution.ownership import (
+    get_investigation_lock,
+    is_shutting_down,
+    is_worker_active,
+    register_worker_done,
+    register_worker_start,
+    wait_for_worker_disengage,
+)
 from backend.app.graph.service import get_shared_graph
 
 router = APIRouter(tags=["Investigations"])
@@ -39,7 +46,7 @@ def _validate_raw_payload_size(raw_payload: dict[str, Any]) -> None:
     serialized = json.dumps(raw_payload)
     if len(serialized.encode("utf-8")) > 65536:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Payload size exceeds 64 KB limit.",
         )
 
@@ -61,6 +68,13 @@ async def _handle_investigation_trigger(
     payload: InvestigationTriggerRequest,
     current_user: UserRecord,
 ) -> dict[str, Any]:
+    # 0. Check shutdown state
+    if is_shutting_down():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="SERVER_SHUTTING_DOWN: Server is shutting down and cannot accept new investigations.",
+        )
+
     # 1. Enforce per-user investigation rate limit (§7.3)
     enforce_investigation_rate_limit(current_user.username)
 
@@ -70,13 +84,14 @@ async def _handle_investigation_trigger(
     inv_id = payload.investigation_id or str(uuid.uuid4())
     inv_lock = get_investigation_lock(inv_id)
 
-    if inv_lock.locked():
+    if inv_lock.locked() or is_worker_active(inv_id):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="INVESTIGATION_EXECUTION_IN_PROGRESS: An execution is already running for this investigation.",
         )
 
     await inv_lock.acquire()
+    register_worker_start(inv_id)
     try:
         initial_state = {
             "investigation_id": inv_id,
@@ -85,8 +100,14 @@ async def _handle_investigation_trigger(
         }
         config = {"configurable": {"thread_id": inv_id}}
 
+        def _sync_worker():
+            try:
+                return _run_initial_investigation_sync(initial_state, config)
+            finally:
+                register_worker_done(inv_id)
+
         # Execute synchronously in worker thread to avoid blocking event loop
-        result = await asyncio.to_thread(_run_initial_investigation_sync, initial_state, config)
+        result = await asyncio.to_thread(_sync_worker)
 
         is_pending = result["next"] == ("approval_gate",)
         return {
@@ -99,6 +120,7 @@ async def _handle_investigation_trigger(
             },
         }
     finally:
+        await wait_for_worker_disengage(inv_id)
         inv_lock.release()
 
 

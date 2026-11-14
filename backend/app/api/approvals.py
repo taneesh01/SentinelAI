@@ -27,6 +27,11 @@ from backend.app.execution.ownership import (
     _active_execution_tasks,
     _active_investigation_tasks,
     get_investigation_lock,
+    is_shutting_down,
+    is_worker_active,
+    register_worker_done,
+    register_worker_start,
+    wait_for_worker_disengage,
 )
 from backend.app.execution.schemas import ExecutionResult
 from backend.app.graph.service import get_shared_graph
@@ -65,31 +70,14 @@ def _sync_resume_graph(investigation_id: str, approval_input: ApprovalInput) -> 
     }
 
 
-async def _run_approval_execution_task(
+def _sync_resume_graph_worker(
     investigation_id: str,
     approval_input: ApprovalInput,
-    inv_lock: asyncio.Lock,
     db_path: str,
 ) -> dict[str, Any]:
-    """Background execution task maintaining strong lock ownership until completion."""
-    now_str = datetime.now(timezone.utc).isoformat()
+    """Synchronous worker thread function executing graph and updating terminal status in SQLite."""
     try:
-        # Mark as RESUMED in SQLite
-        conn = create_audit_connection(db_path)
-        try:
-            conn.execute(
-                """
-                UPDATE investigation_approvals
-                SET status = 'RESUMED', resumed_at = ?
-                WHERE investigation_id = ?;
-                """,
-                (now_str, investigation_id),
-            )
-        finally:
-            conn.close()
-
-        # Execute graph resume synchronously on worker thread
-        out = await asyncio.to_thread(_sync_resume_graph, investigation_id, approval_input)
+        out = _sync_resume_graph(investigation_id, approval_input)
         vals = out.get("values", {})
 
         approval_decision = vals.get("approval_decision")
@@ -112,7 +100,7 @@ async def _run_approval_execution_task(
             final_status = "REJECTED"
             summary = "REJECTED_BY_APPROVER"
 
-        # Record terminal state in SQLite
+        # Record terminal state in SQLite from the worker thread
         conn = create_audit_connection(db_path)
         try:
             conn.execute(
@@ -134,7 +122,6 @@ async def _run_approval_execution_task(
             "execution_result": execution_result.model_dump() if execution_result else None,
         }
     except Exception as e:
-        # Unexpected technical error before / during execution
         conn = create_audit_connection(db_path)
         try:
             err_summary = f"EXECUTION_ERROR: {type(e).__name__}: {str(e)}"
@@ -150,7 +137,40 @@ async def _run_approval_execution_task(
             conn.close()
         raise
     finally:
-        # Guarantee lock is released only when execution task actually terminates (§6.1)
+        register_worker_done(investigation_id)
+
+
+async def _run_approval_execution_task(
+    investigation_id: str,
+    approval_input: ApprovalInput,
+    inv_lock: asyncio.Lock,
+    db_path: str,
+) -> dict[str, Any]:
+    """Background execution task maintaining strong lock ownership until synchronous worker terminates."""
+    now_str = datetime.now(timezone.utc).isoformat()
+    # Mark as RESUMED in SQLite
+    conn = create_audit_connection(db_path)
+    try:
+        conn.execute(
+            """
+            UPDATE investigation_approvals
+            SET status = 'RESUMED', resumed_at = ?
+            WHERE investigation_id = ?;
+            """,
+            (now_str, investigation_id),
+        )
+    finally:
+        conn.close()
+
+    register_worker_start(investigation_id)
+    try:
+        # Execute graph resume synchronously on worker thread
+        return await asyncio.to_thread(
+            _sync_resume_graph_worker, investigation_id, approval_input, db_path
+        )
+    finally:
+        # Crucial: never release lock until synchronous worker thread actually disengages
+        await wait_for_worker_disengage(investigation_id)
         inv_lock.release()
         _active_investigation_tasks.pop(investigation_id, None)
 
@@ -160,6 +180,13 @@ async def _handle_approval_decision(
     payload: ApprovalRequestPayload,
     current_user: UserRecord,
 ) -> dict[str, Any]:
+    # 0. Check shutdown state
+    if is_shutting_down():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="SERVER_SHUTTING_DOWN: Server is shutting down and cannot accept new approvals.",
+        )
+
     # 1. Enforce approver rate limit (§7.3)
     enforce_approval_rate_limit(current_user.username)
 
@@ -168,7 +195,7 @@ async def _handle_approval_decision(
 
     # 2. Acquire per-investigation mutex non-blockingly (§6.1, §6.2)
     inv_lock = get_investigation_lock(investigation_id)
-    if inv_lock.locked():
+    if inv_lock.locked() or is_worker_active(investigation_id):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="INVESTIGATION_EXECUTION_IN_PROGRESS: Approval execution is already in progress for this investigation.",
