@@ -96,6 +96,9 @@ class SecOpsInvestigationState(TypedDict, total=False):
     # Phase 8 additions — typed as Any to avoid circular import with approval.schemas;
     # runtime type safety enforced by ApprovalDecision Pydantic model.
     approval_decision: Any
+    # Phase 9 additions — typed as Any to avoid circular import with execution.schemas;
+    # runtime type safety enforced by ExecutionResult Pydantic model.
+    execution_result: Any
     status: InvestigationStatus
     error: str | None
 
