@@ -26,6 +26,7 @@ from backend.app.llm.prompts import (
     build_corrective_prompt,
     build_specialist_prompt,
     build_tool_cap_final_prompt,
+    detect_injection_indicators,
     format_untrusted_tool_result,
 )
 from backend.app.llm.timeout import DeadlineTracker
@@ -59,6 +60,7 @@ def _make_fallback_finding(
     fallback_type: str,
     fallback_reason: str,
     partial_tool_results: dict[str, Any] | None = None,
+    detected_injections: list[str] | None = None,
 ) -> SpecialistFinding:
     """Produce a degraded SpecialistFinding for an operational or schema failure.
 
@@ -82,6 +84,8 @@ def _make_fallback_finding(
     }
     if partial_tool_results:
         details["partial_tool_results"] = partial_tool_results
+    if detected_injections:
+        details["detected_injection_patterns"] = detected_injections
 
     return SpecialistFinding(
         specialist=specialist_type,
@@ -97,7 +101,21 @@ def _make_fallback_finding(
 def _clean_json_str(raw: str) -> str:
     """Strip markdown formatting or surrounding whitespace from JSON output."""
     s = raw.strip()
-    if s.startswith("```"):
+    if "```json" in s:
+        try:
+            start = s.index("```json") + 7
+            end = s.index("```", start)
+            return s[start:end].strip()
+        except ValueError:
+            pass
+    elif "```" in s:
+        try:
+            start = s.index("```") + 3
+            end = s.index("```", start)
+            return s[start:end].strip()
+        except ValueError:
+            pass
+    elif s.startswith("```"):
         lines = s.splitlines()
         if lines and lines[0].startswith("```"):
             lines = lines[1:]
@@ -111,6 +129,7 @@ def _validate_and_build_finding(
     content_str: str,
     specialist_type: SpecialistType,
     investigation_id: str,
+    detected_injections: list[str] | None = None,
 ) -> tuple[SpecialistFinding | None, str]:
     """Parse JSON and validate against SpecialistFinding schema.
 
@@ -135,6 +154,12 @@ def _validate_and_build_finding(
         data["indicators"] = []
     if "details" not in data:
         data["details"] = {}
+    elif not isinstance(data["details"], dict):
+        data["details"] = {"raw_details": data["details"]}
+
+    # Attach detected injection patterns without altering risk score or original evidence
+    if detected_injections:
+        data["details"]["detected_injection_patterns"] = detected_injections
 
     try:
         finding = SpecialistFinding.model_validate(data)
@@ -151,6 +176,13 @@ def _run_specialist(
     investigation_id = state.get("investigation_id", "inv-default")
     raw_payload = state.get("raw_payload", {})
     event_type = state.get("event_type", "unknown")
+
+    payload_str = (
+        json.dumps(raw_payload, default=str)
+        if isinstance(raw_payload, (dict, list))
+        else str(raw_payload)
+    )
+    detected_injections = detect_injection_indicators(payload_str)
 
     deadline = DeadlineTracker(SPECIALIST_DEADLINE_SECONDS)
     collected_tool_metadata: list[dict[str, Any]] = []
@@ -182,6 +214,7 @@ def _run_specialist(
                         partial_tool_results={"completed_tools": collected_tool_metadata}
                         if collected_tool_metadata
                         else None,
+                        detected_injections=detected_injections,
                     )
                 ]
             }
@@ -214,6 +247,7 @@ def _run_specialist(
                         partial_tool_results={"completed_tools": collected_tool_metadata}
                         if collected_tool_metadata
                         else None,
+                        detected_injections=detected_injections,
                     )
                 ]
             }
@@ -228,6 +262,7 @@ def _run_specialist(
                         partial_tool_results={"completed_tools": collected_tool_metadata}
                         if collected_tool_metadata
                         else None,
+                        detected_injections=detected_injections,
                     )
                 ]
             }
@@ -254,6 +289,7 @@ def _run_specialist(
                                 partial_tool_results={"completed_tools": collected_tool_metadata}
                                 if collected_tool_metadata
                                 else None,
+                                detected_injections=detected_injections,
                             )
                         ]
                     }
@@ -295,6 +331,7 @@ def _run_specialist(
                         partial_tool_results={"completed_tools": collected_tool_metadata}
                         if collected_tool_metadata
                         else None,
+                        detected_injections=detected_injections,
                     )
                 ]
             }
@@ -329,6 +366,7 @@ def _run_specialist(
                         partial_tool_results={"completed_tools": collected_tool_metadata}
                         if collected_tool_metadata
                         else None,
+                        detected_injections=detected_injections,
                     )
                 ]
             }
@@ -343,13 +381,17 @@ def _run_specialist(
                         partial_tool_results={"completed_tools": collected_tool_metadata}
                         if collected_tool_metadata
                         else None,
+                        detected_injections=detected_injections,
                     )
                 ]
             }
 
     # Step 3: Schema validation and retry loop (up to MAX_SCHEMA_RETRIES)
     finding, validation_error = _validate_and_build_finding(
-        final_content or "", specialist_type, investigation_id
+        final_content or "",
+        specialist_type,
+        investigation_id,
+        detected_injections=detected_injections,
     )
 
     retry_count = 0
@@ -369,6 +411,7 @@ def _run_specialist(
                         partial_tool_results={"completed_tools": collected_tool_metadata}
                         if collected_tool_metadata
                         else None,
+                        detected_injections=detected_injections,
                     )
                 ]
             }
@@ -389,7 +432,10 @@ def _run_specialist(
             )
             retry_content = retry_response.get("message", {}).get("content", "")
             finding, validation_error = _validate_and_build_finding(
-                retry_content, specialist_type, investigation_id
+                retry_content,
+                specialist_type,
+                investigation_id,
+                detected_injections=detected_injections,
             )
         except (socket.timeout, TimeoutError):
             if deadline.expired:
@@ -408,6 +454,7 @@ def _run_specialist(
                         partial_tool_results={"completed_tools": collected_tool_metadata}
                         if collected_tool_metadata
                         else None,
+                        detected_injections=detected_injections,
                     )
                 ]
             }
@@ -422,6 +469,7 @@ def _run_specialist(
                         partial_tool_results={"completed_tools": collected_tool_metadata}
                         if collected_tool_metadata
                         else None,
+                        detected_injections=detected_injections,
                     )
                 ]
             }
@@ -443,6 +491,7 @@ def _run_specialist(
                     partial_tool_results={"completed_tools": collected_tool_metadata}
                     if collected_tool_metadata
                     else None,
+                    detected_injections=detected_injections,
                 )
             ]
         }
