@@ -161,15 +161,31 @@ def audit_http_headers(
         except ValueError:
             target_ip, is_safe = resolve_and_validate(hostname)
             if not is_safe:
-                return ToolResult(
-                    tool_name=tool_name,
-                    target=url,
-                    status=ToolStatus.BLOCKED_SSRF,
-                    error_message=(
-                        f"Hostname '{hostname}' in hop {hop} resolved to non-public IP (SSRF blocked)."
-                    ),
-                    data={"redirect_chain": redirect_chain},
-                )
+                if target_ip:
+                    return ToolResult(
+                        tool_name=tool_name,
+                        target=url,
+                        status=ToolStatus.BLOCKED_SSRF,
+                        error_message=(
+                            f"Hostname '{hostname}' in hop {hop} resolved to non-public IP (SSRF blocked)."
+                        ),
+                        data={"redirect_chain": redirect_chain},
+                    )
+                else:
+                    note = ""
+                    if hostname.endswith(".invalid"):
+                        note = " (RFC 2606/6761 reserved test domain; non-resolution is expected test fixture behavior)"
+                    elif hostname.endswith(".local"):
+                        note = " (RFC 6762 reserved link-local domain; resolution outside local network is inconclusive evidence, not SSRF)"
+                    return ToolResult(
+                        tool_name=tool_name,
+                        target=url,
+                        status=ToolStatus.DNS_ERROR,
+                        error_message=(
+                            f"DNS resolution failed for '{hostname}' in hop {hop}: Hostname could not be resolved.{note}"
+                        ),
+                        data={"redirect_chain": redirect_chain},
+                    )
 
         # 4. HTTP Connection
         # SECURITY: We connect to target_ip (the validated address) to prevent

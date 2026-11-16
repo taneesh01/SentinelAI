@@ -194,6 +194,8 @@ def _run_specialist(
                 tools=tool_definitions,
                 format_json=False,
                 timeout=call_timeout,
+                num_predict=384,
+                caller=specialist_type,
             )
         except (socket.timeout, TimeoutError):
             if deadline.expired:
@@ -306,6 +308,8 @@ def _run_specialist(
                 tools=None,
                 format_json=True,
                 timeout=call_timeout,
+                num_predict=384,
+                caller=f"{specialist_type}_cap",
             )
             final_content = cap_response.get("message", {}).get("content", "")
         except (socket.timeout, TimeoutError):
@@ -380,6 +384,8 @@ def _run_specialist(
                 tools=None,
                 format_json=True,
                 timeout=call_timeout,
+                num_predict=384,
+                caller=f"{specialist_type}_retry_{retry_count}",
             )
             retry_content = retry_response.get("message", {}).get("content", "")
             finding, validation_error = _validate_and_build_finding(

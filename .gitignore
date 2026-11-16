@@ -4,7 +4,13 @@ __pycache__/
 .pytest_cache/
 .env
 *.db
+*.db-shm
+*.db-wal
+.DS_Store
 *.egg-info/
 *.log
 .bootstrap_admin_secret*
 .server.lock
+data/
+*.diff
+.vscode/

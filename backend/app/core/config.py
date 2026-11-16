@@ -19,7 +19,11 @@ class Settings(BaseSettings):
     # LLM provider (dev-mode default: Ollama; swappable in Phase 12)
     llm_provider: str = "ollama"
     ollama_base_url: str = "http://localhost:11434"
-    ollama_model: str = "llama3"
+    ollama_model: str = "llama3.2:3b"
+    ollama_keep_alive: str = "30m"
+    ollama_warmup_on_startup: bool = True
+    ollama_warmup_timeout_seconds: float = 120.0
+    ollama_num_ctx: int = 2048
     anthropic_api_key: str | None = None
 
     # Persistence (dev-mode default: SQLite; swapped to Postgres in Phase 12)
@@ -30,6 +34,9 @@ class Settings(BaseSettings):
 
     # Unified SQLite audit & auth store (Phase 10 & 11)
     audit_db_path: str = "approval_consumption.db"
+
+    # Evidence quarantine store
+    quarantine_dir: str | None = None
 
     # Phase 11 Authentication & Control Plane Settings
     session_expire_seconds: int = 3600

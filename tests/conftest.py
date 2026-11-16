@@ -73,3 +73,19 @@ def _isolate_test_audit_db(tmp_path, monkeypatch):
         test_db,
     )
 
+
+@pytest.fixture(autouse=True)
+def _isolate_test_settings(monkeypatch):
+    """Ensure tests run against hermetic settings without leakage from root .env."""
+    import backend.app.core.config as config_mod
+    from pydantic_settings import SettingsConfigDict
+    
+    orig_config = config_mod.Settings.model_config
+    config_mod.Settings.model_config = SettingsConfigDict(env_file=None, extra="ignore")
+    monkeypatch.setenv("CHECKPOINTER_BACKEND", "memory")
+    monkeypatch.delenv("INITIAL_ADMIN_PASSWORD", raising=False)
+    config_mod.get_settings.cache_clear()
+    yield
+    config_mod.Settings.model_config = orig_config
+    config_mod.get_settings.cache_clear()
+

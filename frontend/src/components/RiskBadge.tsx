@@ -24,41 +24,45 @@ export const RiskBadge: React.FC<RiskBadgeProps> = ({
   const actualLevel = (level || riskLevel || 'unassigned').toLowerCase();
   const actualScore = score !== undefined ? score : riskScore;
 
-  let colorClasses = 'bg-slate-800 text-slate-400 border-slate-700';
-  let icon = <Shield className="w-3.5 h-3.5" />;
+  let colorClasses = 'bg-[#191F1A] text-[#A0AA9F] border-[#394339]';
+  let icon = <Shield className="w-3 h-3 text-[#A0AA9F]" />;
 
   switch (actualLevel) {
     case 'critical':
-      colorClasses = 'bg-rose-500/15 text-rose-400 border-rose-500/30';
-      icon = <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />;
+      colorClasses = 'bg-[#F06464]/10 text-[#F06464] border-[#F06464]/40';
+      icon = <ShieldAlert className="w-3 h-3 text-[#F06464]" />;
       break;
     case 'high':
-      colorClasses = 'bg-amber-500/15 text-amber-400 border-amber-500/30';
-      icon = <ShieldAlert className="w-3.5 h-3.5 text-amber-400" />;
+      colorClasses = 'bg-[#E9A34A]/10 text-[#E9A34A] border-[#E9A34A]/40';
+      icon = <ShieldAlert className="w-3 h-3 text-[#E9A34A]" />;
       break;
     case 'medium':
-      colorClasses = 'bg-blue-500/15 text-blue-400 border-blue-500/30';
-      icon = <Shield className="w-3.5 h-3.5 text-blue-400" />;
+      colorClasses = 'bg-[#E5D36D]/10 text-[#E5D36D] border-[#E5D36D]/40';
+      icon = <Shield className="w-3 h-3 text-[#E5D36D]" />;
       break;
     case 'low':
-      colorClasses = 'bg-slate-500/15 text-slate-400 border-slate-500/30';
-      icon = <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />;
+      colorClasses = 'bg-[#83B49D]/10 text-[#83B49D] border-[#83B49D]/40';
+      icon = <ShieldCheck className="w-3 h-3 text-[#83B49D]" />;
+      break;
+    case 'unassessed':
+      colorClasses = 'bg-[#E9A34A]/10 text-[#E9A34A] border-[#E9A34A]/40';
+      icon = <ShieldAlert className="w-3 h-3 text-[#E9A34A]" />;
       break;
     default:
-      colorClasses = 'bg-slate-800 text-slate-400 border-slate-700';
-      icon = <Shield className="w-3.5 h-3.5 text-slate-500" />;
+      colorClasses = 'bg-[#191F1A] text-[#A0AA9F] border-[#394339]';
+      icon = <Shield className="w-3 h-3 text-[#A0AA9F]" />;
   }
 
-  const sizeClasses = size === 'sm' ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-0.5 text-xs';
+  const sizeClasses = size === 'sm' ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-xs';
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded font-semibold uppercase tracking-wider border ${sizeClasses} ${colorClasses} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-[2px] font-mono font-medium tracking-tight border ${sizeClasses} ${colorClasses} ${className}`}
     >
       {showIcon && icon}
-      <span>{actualLevel}</span>
-      {actualScore !== undefined && actualScore !== null && (
-        <span className="ml-1 pl-1 border-l border-current/20 font-mono text-[11px] normal-case">
+      <span className="uppercase">{actualLevel}</span>
+      {actualScore !== undefined && actualScore !== null && actualLevel !== 'unassessed' && (
+        <span className="ml-1 pl-1 border-l border-current/30 font-mono text-[11px] tabular-nums font-semibold">
           {actualScore.toFixed(1)}
         </span>
       )}

@@ -1,14 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   ShieldAlert,
-  Clock,
   CheckCircle,
-  XCircle,
   AlertTriangle,
   RefreshCw,
-  ExternalLink,
-  Shield,
-  FileCheck
+  ExternalLink
 } from 'lucide-react';
 import { api } from '../services/api';
 import { PendingApprovalItem, ApprovalDecisionRequest } from '../types/api';
@@ -28,8 +24,8 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
 
   const [items, setItems] = useState<PendingApprovalItem[]>([]);
   const [total, setTotal] = useState(0);
-  const [limit] = useState(20);
-  const [offset] = useState(0);
+  const limit = 20;
+  const offset = 0;
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -93,199 +89,175 @@ export const ApprovalsView: React.FC<ApprovalsViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-slate-800">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-3 border-b border-[#394339]">
         <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
-              <ShieldAlert className="w-5 h-5 text-amber-500" />
+          <div className="flex items-center gap-2.5">
+            <div className="p-1.5 rounded-[3px] bg-[#263027] border border-[#E9A34A]/40 text-[#E9A34A]">
+              <ShieldAlert className="w-4 h-4 text-[#E9A34A]" />
+            </div>
+            <h1 className="text-lg font-bold tracking-tight text-[#E9EFE3] font-sans">
               Human Approval Queue
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-mono font-bold">
-              {total} Pending
+            <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-[2px] bg-[#E9A34A]/15 text-[#E9A34A] border border-[#E9A34A]/40">
+              {total} Requiring Action
             </span>
           </div>
-          <p className="text-xs text-slate-400 mt-1">
-            Deterministic Phase 7/8 policy gate: consequential remediation actions require explicit operator authorization before execution.
+          <p className="text-xs text-[#A0AA9F] mt-1 font-mono">
+            Phase 8 Deterministic Checkpoint: High-risk autonomous remediation holds for cryptographic human operator signature.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          {!isApprover && (
-            <span className="text-xs text-amber-400 bg-amber-950/40 border border-amber-800/60 px-2.5 py-1 rounded-lg">
-              Read-Only: Requires Approver Role
-            </span>
-          )}
           <button
             onClick={() => fetchApprovals(true)}
-            disabled={refreshing || loading}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800/60 hover:bg-slate-700/60 text-slate-300 text-xs font-medium transition-colors"
+            disabled={refreshing}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-[#263027] border border-[#394339] text-[#A0AA9F] hover:text-[#E9EFE3] hover:bg-[#222B23] text-xs font-mono transition-colors"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-            Refresh
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-[#C4E36C]' : ''}`} />
+            <span>Refresh Queue</span>
           </button>
         </div>
       </div>
 
+      {/* Policy Warning Banner */}
+      <div className="p-3.5 rounded-[4px] bg-[#E9A34A]/10 border border-[#E9A34A]/40 text-xs font-mono text-[#E9A34A] flex items-start gap-3">
+        <AlertTriangle className="w-4 h-4 text-[#E9A34A] shrink-0 mt-0.5" />
+        <div className="space-y-1">
+          <span className="font-bold block font-sans">Standing SOC Rule: LLMs reason, deterministic code enforces</span>
+          <p className="text-[11px] text-[#E9EFE3]/80 font-sans leading-relaxed">
+            Every containment action (host isolation, IP blocking, token revocation) must pass through the deterministic policy engine.
+            Decisions are recorded into the tamper-evident SHA-256 ledger with operator credentials.
+          </p>
+        </div>
+      </div>
+
       {actionSuccess && (
-        <div className="p-3.5 bg-emerald-950/50 border border-emerald-800/60 rounded-xl text-xs text-emerald-300 flex items-center gap-2">
-          <CheckCircle className="w-4 h-4 shrink-0 text-emerald-400" />
-          <span>{actionSuccess}</span>
+        <div className="p-3 rounded-[3px] bg-[#68B99A]/10 border border-[#68B99A]/40 text-[#68B99A] text-xs font-mono flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <CheckCircle className="w-4 h-4" />
+            <span>{actionSuccess}</span>
+          </div>
+          <button onClick={() => setActionSuccess(null)} className="text-[#A0AA9F] hover:text-[#E9EFE3]">Dismiss</button>
         </div>
       )}
 
       {error && (
-        <div className="p-3.5 bg-rose-950/50 border border-rose-800/60 rounded-xl text-xs text-rose-300 flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0" />
-          <span>{error}</span>
+        <div className="p-3 rounded-[3px] bg-[#F06464]/10 border border-[#F06464]/40 text-[#F06464] text-xs font-mono">
+          {error}
         </div>
       )}
 
-      {/* Main Review Cards */}
-      {loading && items.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 text-slate-400">
-          <RefreshCw className="w-6 h-6 animate-spin text-amber-500 mb-2" />
-          <p className="text-xs">Loading pending approval queue...</p>
+      {/* Main Approval Cards List */}
+      {loading ? (
+        <div className="py-20 text-center text-xs font-mono text-[#A0AA9F] flex flex-col items-center justify-center gap-2">
+          <RefreshCw className="w-5 h-5 animate-spin text-[#C4E36C]" />
+          <span>Polling human approval queue...</span>
         </div>
       ) : items.length === 0 ? (
-        <div className="bg-slate-900/40 border border-slate-800 rounded-2xl p-12 text-center space-y-3">
-          <div className="w-12 h-12 rounded-full bg-slate-800/80 flex items-center justify-center mx-auto text-emerald-400">
-            <FileCheck className="w-6 h-6" />
-          </div>
-          <h2 className="text-sm font-bold text-white">Approval Queue Clear</h2>
-          <p className="text-xs text-slate-400 max-w-md mx-auto">
-            All proposed remediation plans have been reviewed or auto-executed within baseline policy limits. No investigations are currently halted at the human approval gate.
-          </p>
+        <div className="p-12 text-center text-xs font-mono text-[#A0AA9F] bg-[#191F1A] border border-[#394339] rounded-[4px] space-y-2">
+          <CheckCircle className="w-6 h-6 text-[#68B99A] mx-auto" />
+          <p className="font-bold text-[#E9EFE3]">No Investigations Awaiting Approval</p>
+          <p className="text-[11px] text-[#6C776B]">All active incidents have completed or are progressing autonomously.</p>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {items.map((item) => (
             <div
               key={item.investigation_id}
-              className="bg-slate-900/70 border border-amber-900/30 hover:border-amber-600/40 rounded-xl p-5 shadow-lg shadow-black/20 transition-all space-y-4"
+              className="rounded-[4px] bg-[#191F1A] border border-[#394339] hover:border-[#546354] p-4 transition-colors space-y-3"
             >
-              {/* Card Header */}
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-800">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400 shrink-0">
-                    <Clock className="w-5 h-5 animate-pulse" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-sm font-bold text-white">
-                        {item.investigation_id}
-                      </span>
-                      <RiskBadge level={item.risk_level} score={item.risk_score} size="sm" />
-                    </div>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      Escalated {new Date(item.escalated_at || item.created_at).toLocaleString()}
-                    </p>
-                  </div>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#252D26] pb-3">
+                <div className="flex items-center gap-3 flex-wrap">
+                  <button
+                    onClick={() => onSelectInvestigation(item.investigation_id)}
+                    className="font-mono text-sm font-bold text-[#E9EFE3] hover:text-[#C4E36C]"
+                  >
+                    {item.investigation_id}
+                  </button>
+                  <RiskBadge level={item.risk_level} score={item.risk_score} size="sm" />
+                  <span className="text-[11px] font-mono text-[#A0AA9F]">
+                    Plan: <span className="text-[#8CB8D8]">{item.plan_id}</span>
+                  </span>
                 </div>
+
+                <div className="text-[11px] font-mono text-[#6C776B]">
+                  Halted: {new Date(item.created_at).toLocaleTimeString()}
+                </div>
+              </div>
+
+              {/* Action summary and impact tags */}
+              <div className="space-y-2">
+                <div className="text-xs text-[#E9EFE3] font-sans">
+                  {item.actions_summary && item.actions_summary.length > 0 ? (
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {item.actions_summary.map((act, idx) => (
+                        <span key={idx} className="px-1.5 py-0.5 rounded-[2px] bg-[#263027] border border-[#394339] text-[11px] font-mono text-[#E9EFE3]">
+                          {act.action_type || act.action || 'containment_action'}
+                          {act.reversible !== undefined && (
+                            <span className={`ml-1 text-[9px] ${act.reversible ? 'text-[#68B99A]' : 'text-[#E9A34A]'}`}>
+                              ({act.reversible ? 'rev' : 'irrev'})
+                            </span>
+                          )}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <span>Autonomous containment actions proposed by specialist agents.</span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-3 text-xs font-mono text-[#A0AA9F] flex-wrap">
+                  <span>SHA-256: <span className="text-[#C4E36C] truncate max-w-xs">{item.content_hash}</span></span>
+                </div>
+              </div>
+
+              {/* Operator Decision Actions */}
+              <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#252D26]">
+                <button
+                  onClick={() => onSelectInvestigation(item.investigation_id)}
+                  className="px-2.5 py-1.5 rounded-[3px] bg-[#263027] hover:bg-[#222B23] border border-[#394339] text-[#E9EFE3] text-xs font-mono transition-colors flex items-center gap-1.5"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Inspect Evidence & Graph</span>
+                </button>
 
                 <div className="flex items-center gap-2">
                   <button
-                    onClick={() => onSelectInvestigation(item.investigation_id)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800/60 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors"
-                  >
-                    Inspect Evidence <ExternalLink className="w-3.5 h-3.5" />
-                  </button>
-
-                  <button
                     onClick={() => handleOpenAction(item, 'reject')}
                     disabled={!isApprover}
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-rose-800/60 bg-rose-950/40 hover:bg-rose-900/40 text-rose-300 text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                    className="px-3 py-1.5 rounded-[3px] bg-[#111512] hover:bg-[#222B23] border border-[#F06464]/50 text-[#F06464] text-xs font-sans font-semibold transition-colors disabled:opacity-40"
+                    title={!isApprover ? 'Requires security_approver role' : 'Reject proposed response plan'}
                   >
-                    <XCircle className="w-3.5 h-3.5" />
-                    Reject
+                    Reject Plan
                   </button>
 
                   <button
                     onClick={() => handleOpenAction(item, 'approve')}
                     disabled={!isApprover}
-                    className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed shadow-md shadow-emerald-950 transition-colors"
+                    className="px-4 py-1.5 rounded-[3px] bg-[#C4E36C] hover:bg-[#D4EE85] text-[#111512] text-xs font-sans font-semibold transition-colors disabled:opacity-40"
+                    title={!isApprover ? 'Requires security_approver role' : 'Authorize and execute response plan'}
                   >
-                    <CheckCircle className="w-3.5 h-3.5" />
-                    Approve Plan
+                    Approve & Execute
                   </button>
                 </div>
-              </div>
-
-              {/* Proposed Actions Table */}
-              <div>
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
-                  Proposed Consequential Actions ({item.proposed_actions?.length || 0})
-                </div>
-
-                {(!item.proposed_actions || item.proposed_actions.length === 0) ? (
-                  <div className="text-xs text-slate-500 italic p-2 bg-slate-950/40 rounded border border-slate-800">
-                    No individual action details attached. Plan requires full sign-off.
-                  </div>
-                ) : (
-                  <div className="border border-slate-800 rounded-lg overflow-hidden bg-slate-950/40">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-950/80 border-b border-slate-800 text-slate-400 font-semibold uppercase tracking-wider">
-                        <tr>
-                          <th className="py-2 px-3">Action Type</th>
-                          <th className="py-2 px-3">Target Entity</th>
-                          <th className="py-2 px-3">Risk Assessment</th>
-                          <th className="py-2 px-3">Rollback Capability</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-800/60">
-                        {item.proposed_actions.map((act, idx) => (
-                          <tr key={idx} className="hover:bg-slate-800/20">
-                            <td className="py-2 px-3 font-mono font-medium text-amber-300">
-                              {act.action_type || act.action || 'remediation_step'}
-                            </td>
-                            <td className="py-2 px-3 font-mono text-slate-300">
-                              {act.target || act.entity || 'system_perimeter'}
-                            </td>
-                            <td className="py-2 px-3 text-slate-300">
-                              <span className="px-1.5 py-0.5 rounded bg-slate-800 font-mono text-[11px]">
-                                {act.risk_score ? `Score: ${act.risk_score}` : 'High Impact'}
-                              </span>
-                            </td>
-                            <td className="py-2 px-3">
-                              {act.reversible !== false ? (
-                                <span className="text-emerald-400 font-medium">Reversible</span>
-                              ) : (
-                                <span className="text-rose-400 font-medium">Irreversible</span>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-
-              {/* Policy Evaluation Notice */}
-              <div className="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800 flex items-center justify-between text-xs text-slate-400">
-                <div className="flex items-center gap-2">
-                  <Shield className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                  <span>
-                    Deterministic gate: Actions halted by Phase 7 Policy Engine threshold rule (Confidence: 0.95+ required).
-                  </span>
-                </div>
-                <span className="font-mono text-[11px] text-slate-500">
-                  checkpoint: langgraph_approval_gate
-                </span>
               </div>
             </div>
           ))}
         </div>
       )}
 
-      {/* Confirmation Modal */}
+      {/* Decision Modal */}
       {activeItem && (
         <ApprovalModal
-          isOpen={!!activeItem}
+          isOpen={true}
           investigationId={activeItem.investigation_id}
           mode={modalMode}
-          proposedActions={activeItem.proposed_actions || []}
+          plan={{
+            plan_id: activeItem.plan_id,
+            content_hash: activeItem.content_hash,
+          }}
           onClose={() => setActiveItem(null)}
           onConfirm={handleConfirmDecision}
           isSubmitting={isSubmitting}

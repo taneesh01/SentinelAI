@@ -118,11 +118,16 @@ def inspect_dns_ssl(
                 socket.SOCK_STREAM,
             )
         except socket.gaierror as exc:
+            note = ""
+            if hostname.endswith(".invalid"):
+                note = " (Note: '.invalid' is an RFC 2606/6761 reserved test domain; non-resolution is expected test behavior, not infrastructure failure)"
+            elif hostname.endswith(".local"):
+                note = " (Note: '.local' is an RFC 6762 reserved link-local domain; resolution outside local network is inconclusive/unavailable evidence, not a threat)"
             return ToolResult(
                 tool_name=tool_name,
                 target=target,
                 status=ToolStatus.DNS_ERROR,
-                error_message=f"DNS resolution failed for '{hostname}': {exc}",
+                error_message=f"DNS resolution failed for '{hostname}': {exc}{note}",
             )
         except socket.timeout:
             return ToolResult(

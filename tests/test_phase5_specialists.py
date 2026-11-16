@@ -624,7 +624,9 @@ def test_ollama_client_request_construction():
             num_predict=512,
         )
 
-        assert res == mock_resp_data
+        assert res.get("message") == mock_resp_data["message"]
+        assert res.get("done") == mock_resp_data["done"]
+        assert "_inference_latency_ms" in res
         mock_conn.request.assert_called_once()
         args, kwargs = mock_conn.request.call_args
         assert args[0] == "POST"

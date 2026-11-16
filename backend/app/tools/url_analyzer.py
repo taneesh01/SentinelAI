@@ -100,17 +100,35 @@ def analyze_url(url: str) -> ToolResult:
             error_message="No hostname in URL.",
         )
 
-    # SSRF check — validates all resolved addresses for this hostname.
+    # SSRF check — validates resolved addresses for this hostname.
     # For IP literals, validated directly without DNS resolution.
-    if not is_safe_target(hostname):
-        return ToolResult(
-            tool_name=tool_name,
-            target=url,
-            status=ToolStatus.BLOCKED_SSRF,
-            error_message=(
-                f"Target hostname '{hostname}' resolves to a disallowed address."
-            ),
-        )
+    # Distinguishes genuine SSRF (resolving to private IP) from DNS non-resolution (unavailable evidence).
+    import ipaddress
+    from backend.app.tools.ssrf_guard import _is_public_ip, resolve_and_validate
+
+    try:
+        addr = ipaddress.ip_address(hostname)
+        if not _is_public_ip(addr):
+            return ToolResult(
+                tool_name=tool_name,
+                target=url,
+                status=ToolStatus.BLOCKED_SSRF,
+                error_message=f"Target IP '{hostname}' is not a publicly routable address.",
+            )
+        dns_status = "resolved"
+    except ValueError:
+        first_ip, is_safe = resolve_and_validate(hostname)
+        if not is_safe and first_ip:
+            # Resolved to an actual private / loopback / disallowed IP address
+            return ToolResult(
+                tool_name=tool_name,
+                target=url,
+                status=ToolStatus.BLOCKED_SSRF,
+                error_message=(
+                    f"Target hostname '{hostname}' resolves to a disallowed address."
+                ),
+            )
+        dns_status = "resolved" if is_safe else "unresolved"
 
     # --- Structural observations (no network I/O beyond DNS above) ---
 
@@ -142,6 +160,7 @@ def analyze_url(url: str) -> ToolResult:
         "query_length": len(query),
         "path_entropy": round(path_entropy, 4),
         "query_entropy": round(query_entropy, 4),
+        "dns_status": dns_status,
         "subdomain_count": subdomain_count,
         "has_punycode": has_punycode,
         "has_excessive_subdomains": subdomain_count > excessive_subdomain_threshold,

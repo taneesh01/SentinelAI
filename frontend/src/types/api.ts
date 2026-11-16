@@ -3,9 +3,10 @@ export type InvestigationStatus =
   | 'completed'
   | 'rejected'
   | 'failed'
-  | 'indeterminate';
+  | 'indeterminate'
+  | 'inconclusive';
 
-export type InvestigationRiskLevel = 'low' | 'medium' | 'high' | 'critical';
+export type InvestigationRiskLevel = 'low' | 'medium' | 'high' | 'critical' | 'unassessed';
 export type RiskLevel = InvestigationRiskLevel;
 
 export type UserRole =
@@ -49,6 +50,7 @@ export interface InvestigationSummary {
   completed_at: string | null;
   outcome_summary: string | null;
   observable_count?: number;
+  is_test?: boolean;
 }
 
 export interface PaginatedInvestigationsResponse {
@@ -98,6 +100,7 @@ export interface SummaryStatsResponse {
   total_investigations: number;
   pending_approvals: number;
   active_executing?: number;
+  total_test_investigations?: number;
   by_status: {
     pending_approval: number;
     completed: number;
@@ -169,6 +172,7 @@ export type AuditVerifyResponse = ChainVerificationResult;
 export interface InvestigationDetail {
   investigation_id: string;
   status: string;
+  outcome_summary?: string | null;
   next: string[];
   next_nodes: string[];
   values: {
@@ -214,4 +218,95 @@ export interface InvestigationDetail {
     findings?: any[];
     [key: string]: any;
   };
+}
+
+// ── Evidence Ingestion & Parsing Types ───────────────────────────────
+
+export type IncidentCategory = 'phishing' | 'ransomware' | 'brute_force' | 'port_scan';
+
+export interface ExtractedHeader {
+  name: string;
+  value: string;
+}
+
+export interface AttachmentMetadata {
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  sha256: string;
+  md5?: string | null;
+  is_suspicious: boolean;
+  notes?: string | null;
+}
+
+export interface StaticAnalysisSummary {
+  file_type: string;
+  entropy: number;
+  magic_bytes: string;
+  is_executable: boolean;
+  is_packed_or_encrypted: boolean;
+  extracted_strings_sample: string[];
+  limitation_notice: string;
+}
+
+export interface ExtractedObservables {
+  urls: string[];
+  domains: string[];
+  ipv4_addresses: string[];
+  ipv6_addresses: string[];
+  email_senders: string[];
+  email_recipients: string[];
+  email_subjects: string[];
+  file_hashes: string[];
+  targeted_accounts: string[];
+  affected_hosts: string[];
+  targeted_ports: number[];
+  services: string[];
+  crypto_addresses: string[];
+  onion_addresses: string[];
+  headers: ExtractedHeader[];
+  attachments: AttachmentMetadata[];
+  timestamps: string[];
+  indicators: string[];
+}
+
+export type EvidenceSourceType =
+  | 'pasted_text'
+  | 'file_upload'
+  | 'log_export'
+  | 'manual_telemetry'
+  | 'combined';
+
+export interface EvidenceParsingResult {
+  status: 'success' | 'partial' | 'warning' | 'error';
+  category: IncidentCategory;
+  evidence_source: EvidenceSourceType;
+  parser_version: string;
+  summary: string;
+  observables: ExtractedObservables;
+  counts: Record<string, number>;
+  guidance: string[];
+  warnings: string[];
+  limitations: string[];
+  static_analysis?: StaticAnalysisSummary | null;
+  normalized_payload: Record<string, any>;
+}
+
+export interface EvidenceSubmissionRecord {
+  submission_id: string;
+  investigation_id: string;
+  submitted_by: string;
+  submitted_at: string;
+  category: IncidentCategory;
+  evidence_source: EvidenceSourceType;
+  file_name?: string | null;
+  file_sha256?: string | null;
+  file_size_bytes?: number | null;
+  quarantine_path?: string | null;
+  parsing_status: string;
+  parser_version: string;
+  evidence_hash?: string | null;
+  observable_summary: Record<string, any>;
+  context_metadata: Record<string, any>;
+  created_at: string;
 }

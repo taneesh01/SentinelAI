@@ -572,12 +572,14 @@ def test_13_summary_stats_empty_database(api_client):
         "rejected": 0,
         "failed": 0,
         "indeterminate": 0,
+        "inconclusive": 0,
     }
     assert data["by_risk_level"] == {
         "critical": 0,
         "high": 0,
         "medium": 0,
         "low": 0,
+        "unassessed": 0,
         "unassigned": 0,
     }
 

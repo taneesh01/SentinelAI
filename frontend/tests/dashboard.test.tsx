@@ -10,6 +10,7 @@ import { JsonViewer } from '../src/components/JsonViewer';
 import { ApprovalModal } from '../src/components/ApprovalModal';
 import { InvestigationDrawer } from '../src/components/InvestigationDrawer';
 import { LoginView } from '../src/views/LoginView';
+import TriggerModal from '../src/components/TriggerModal';
 
 // Mock AuthContext
 vi.mock('../src/context/AuthContext', () => ({
@@ -55,6 +56,102 @@ vi.mock('../src/services/api', () => ({
       total_events: 1,
       verified_global_head: 'sha256:head123',
       events: [],
+    }),
+    getInvestigationEvidence: vi.fn().mockResolvedValue([
+      {
+        submission_id: 'sub-test-1',
+        investigation_id: 'inv-drawer-456',
+        submitted_by: 'admin',
+        submitted_at: '2026-11-15T10:00:00Z',
+        category: 'phishing',
+        evidence_source: 'file:phish_sample.eml',
+        file_name: 'phish_sample.eml',
+        file_sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+        file_size_bytes: 4096,
+        quarantine_path: '/tmp/quarantine/sub-test-1_phish_sample.eml',
+        parsing_status: 'success',
+        parser_version: 'ingestion_v1.0',
+        observable_summary: { urls_count: 1, domains_count: 1 },
+        context_metadata: {},
+        created_at: '2026-11-15T10:00:00Z',
+      },
+    ]),
+    parseEvidence: vi.fn().mockResolvedValue({
+      status: 'success',
+      category: 'phishing',
+      evidence_source: 'manual_intake',
+      parser_version: 'ingestion_v1.0',
+      summary: 'Phishing email parsed',
+      observables: {
+        urls: ['hxxps://evil[.]com/login'],
+        domains: ['evil.com'],
+        ipv4_addresses: ['198.51.100.88'],
+        ipv6_addresses: [],
+        email_senders: ['bad@evil.com'],
+        email_recipients: ['user@company.local'],
+        email_subjects: ['Phish Subject'],
+        file_hashes: [],
+        targeted_accounts: [],
+        affected_hosts: [],
+        targeted_ports: [],
+        services: [],
+        crypto_addresses: [],
+        onion_addresses: [],
+        headers: [],
+        attachments: [],
+        timestamps: [],
+        indicators: ['hxxps://evil[.]com/login', 'evil.com'],
+      },
+      counts: { urls: 1, domains: 1, ips: 1 },
+      guidance: ['Extracted 1 suspicious URL.'],
+      warnings: [],
+      limitations: [],
+      normalized_payload: {},
+    }),
+    uploadEvidence: vi.fn().mockResolvedValue({
+      status: 'success',
+      category: 'ransomware',
+      evidence_source: 'file:malware.exe',
+      parser_version: 'ingestion_v1.0',
+      summary: 'Ransomware evidence parsed',
+      observables: {
+        urls: [],
+        domains: [],
+        ipv4_addresses: [],
+        ipv6_addresses: [],
+        email_senders: [],
+        email_recipients: [],
+        email_subjects: [],
+        file_hashes: ['e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'],
+        targeted_accounts: [],
+        affected_hosts: ['workstation-fin-04'],
+        targeted_ports: [],
+        services: [],
+        crypto_addresses: ['bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh'],
+        onion_addresses: ['medusa28347923847293847.onion'],
+        headers: [],
+        attachments: [],
+        timestamps: [],
+        indicators: ['workstation-fin-04'],
+      },
+      counts: { hashes: 1, hosts: 1, crypto: 1 },
+      guidance: [],
+      warnings: [],
+      limitations: ['Static analysis only. Dynamic execution unavailable.'],
+      static_analysis: {
+        file_type: 'PE32 Executable',
+        entropy: 7.85,
+        magic_bytes: '4d5a',
+        is_executable: true,
+        is_packed_or_encrypted: true,
+        extracted_strings_sample: ['VirtualAlloc'],
+        limitation_notice: 'Zero host execution guarantee active.',
+      },
+      normalized_payload: {},
+    }),
+    dispatchEvidence: vi.fn().mockResolvedValue({
+      investigation_id: 'inv-dispatch-test-101',
+      status: 'dispatched',
     }),
     decideApproval: vi.fn().mockResolvedValue({ status: 'COMPLETED' }),
   },
@@ -283,13 +380,17 @@ describe('InvestigationDrawer Tab Navigation', () => {
       />
     );
 
-    expect(await screen.findByText(/Overview & Evidence/i)).toBeInTheDocument();
-    expect(screen.getByText(/Response Plan/i)).toBeInTheDocument();
-    expect(screen.getByText(/Audit Chain/i)).toBeInTheDocument();
-    expect(screen.getByText(/Raw State/i)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Overview$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Evidence Intake/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Response Plan/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Audit Chain/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Raw State/i })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText(/Response Plan/i));
-    fireEvent.click(screen.getByText(/Raw State/i));
+    fireEvent.click(screen.getByRole('button', { name: /Evidence Intake/i }));
+    expect(await screen.findByText(/sub-test-1_phish_sample.eml/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Response Plan/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Raw State/i }));
 
     const closeBtn = screen.getByLabelText('Close details');
     fireEvent.click(closeBtn);
@@ -311,5 +412,62 @@ describe('LoginView Authentication Form', () => {
     expect(screen.getByText('admin')).toBeInTheDocument();
     expect(screen.getByText('analyst')).toBeInTheDocument();
     expect(screen.getByText('approver')).toBeInTheDocument();
+  });
+});
+
+describe('Evidence-Based TriggerModal Ingestion Flow', () => {
+  it('renders category options and handles evidence analysis and dispatch', async () => {
+    const handleSuccess = vi.fn();
+    const handleClose = vi.fn();
+
+    render(
+      <TriggerModal
+        isOpen={true}
+        onClose={handleClose}
+        onSuccess={handleSuccess}
+      />
+    );
+
+    // Verify Title & Categories
+    expect(screen.getByText('Evidence-Based Incident Ingestion')).toBeInTheDocument();
+    expect(screen.getByText('Phishing')).toBeInTheDocument();
+    expect(screen.getByText('Ransomware')).toBeInTheDocument();
+    expect(screen.getByText('Brute Force')).toBeInTheDocument();
+    expect(screen.getByText('Port Scan')).toBeInTheDocument();
+
+    // Switch to Ransomware
+    fireEvent.click(screen.getByText('Ransomware'));
+    expect(screen.getByText(/Ransom Note Text/i)).toBeInTheDocument();
+    expect(screen.getByText(/Zero host execution guarantee/i)).toBeInTheDocument();
+
+    // Switch to Port Scan
+    fireEvent.click(screen.getByText('Port Scan'));
+    expect(screen.getByText(/Defensive boundary/i)).toBeInTheDocument();
+
+    // Switch back to Phishing
+    fireEvent.click(screen.getByText('Phishing'));
+    const emailInput = screen.getByPlaceholderText(/From: alert@external-security-check.invalid/i);
+    fireEvent.change(emailInput, { target: { value: 'Suspicious email with link https://evil.com/login' } });
+
+    // Click Analyze & Review Observables
+    const analyzeBtn = screen.getByRole('button', { name: /Analyze & Review Observables/i });
+    fireEvent.click(analyzeBtn);
+
+    // Should transition to preview step and render extracted observables
+    expect(await screen.findByText(/Evidence Parsed Successfully/i)).toBeInTheDocument();
+    expect(screen.getByText(/hxxps:\/\/evil\[\.\]com\/login/i)).toBeInTheDocument();
+    expect(screen.getByText(/evil\.com/i)).toBeInTheDocument();
+
+    // Test simulation toggle
+    const testCheckbox = screen.getByRole('checkbox');
+    expect(testCheckbox).not.toBeChecked();
+    fireEvent.click(testCheckbox);
+    expect(testCheckbox).toBeChecked();
+
+    // Dispatch investigation
+    const dispatchBtn = screen.getByRole('button', { name: /Dispatch Investigation/i });
+    fireEvent.click(dispatchBtn);
+
+    expect(await screen.findByRole('button', { name: /Dispatch Investigation/i })).toBeInTheDocument();
   });
 });

@@ -87,10 +87,10 @@ def _make_fallback_finding(
 
 
 def _score_findings(findings: list[SpecialistFinding]) -> RiskAssessment:
-    """Shortcut: correlate and score in one call."""
+    """Shortcut: correlate and score in one call (Phase 6 uses v1.0 contract)."""
     evidence = correlate_findings(findings)
     active, _ = _partition_findings(findings)
-    return compute_risk_score(evidence, active)
+    return compute_risk_score(evidence, active, scoring_version="1.0")
 
 
 # ---------------------------------------------------------------------------
@@ -583,7 +583,7 @@ class TestFallbackHandling:
         assert r.degraded is True
 
     def test_all_specialists_failed(self):
-        """All fallback → score=0.0, level=low, degraded=True."""
+        """All fallback → score=0.0, level=unassessed, degraded=True."""
         findings = [
             _make_fallback_finding("phishing_analyst"),
             _make_fallback_finding("threat_intel"),
@@ -593,7 +593,7 @@ class TestFallbackHandling:
         assert r.base_score == 0.0
         assert r.corroboration_boost == 0.0
         assert r.risk_score == 0.0
-        assert r.risk_level == "low"
+        assert r.risk_level == "unassessed"
         assert r.degraded is True
         assert r.conflict_flag is False
 
@@ -642,16 +642,17 @@ class TestZeroFindings:
         assert r.degraded is False
         assert r.conflict_flag is False
 
-    def test_zero_findings_same_as_all_fallback_numerically(self):
-        """Zero findings and all-fallback produce same numeric score."""
+    def test_zero_findings_differs_from_all_fallback_in_risk_level(self):
+        """Zero findings produces low risk, while all-fallback produces unassessed."""
         r_zero = _score_findings([])
         r_all_fb = _score_findings([
             _make_fallback_finding("phishing_analyst"),
             _make_fallback_finding("threat_intel"),
         ])
         assert r_zero.risk_score == r_all_fb.risk_score == 0.0
-        assert r_zero.risk_level == r_all_fb.risk_level == "low"
-        # Only difference is degraded flag
+        assert r_zero.risk_level == "low"
+        assert r_all_fb.risk_level == "unassessed"
+        # Only difference is degraded flag and unassessed status
         assert r_zero.degraded is False
         assert r_all_fb.degraded is True
 
@@ -908,9 +909,13 @@ class TestSecurityInvariants:
         assert r_normal.risk_score == r_adversarial.risk_score == 65.0
 
     def test_scoring_version_tag(self):
-        """RiskAssessment includes scoring_version for future policy engine compatibility."""
+        """RiskAssessment includes scoring_version (v1.0 preserved for Phase 6, v1.1 default)."""
         r = _score_findings([_make_finding("threat_intel", severity="high")])
         assert r.scoring_version == "1.0"
+        # Verify default scoring_version on new unpinned calls is v1.1
+        evidence = correlate_findings([_make_finding("threat_intel", severity="high")])
+        r_default = compute_risk_score(evidence, [_make_finding("threat_intel", severity="high")])
+        assert r_default.scoring_version == "1.1"
 
     def test_risk_assessment_frozen(self):
         """RiskAssessment is immutable (frozen=True)."""
