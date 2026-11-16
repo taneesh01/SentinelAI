@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from backend.app.state.schemas import FindingSeverity, SpecialistType
 
-RiskLevel = Literal["low", "medium", "high", "critical"]
+RiskLevel = Literal["low", "medium", "high", "critical", "unassessed"]
 
 
 class IndicatorCorrelation(BaseModel):
@@ -39,6 +39,10 @@ class IndicatorCorrelation(BaseModel):
     corroboration_count: int = Field(
         ge=1,
         description="Number of distinct specialist types that independently reported this indicator",
+    )
+    correlation_type: Literal["agreement", "independent_corroboration"] = Field(
+        default="independent_corroboration",
+        description="Whether this correlation reflects agent agreement on a shared input observable or independent corroboration",
     )
 
 
@@ -76,15 +80,29 @@ class CorrelatedEvidence(BaseModel):
         default_factory=list,
         description="Structured details from any fallback findings",
     )
+    distinct_indicator_corroboration: bool = Field(
+        default=False,
+        description="True if multiple active specialists independently established distinct supporting threat indicators",
+    )
+    distinct_indicators_by_specialist: dict[str, list[str]] = Field(
+        default_factory=dict,
+        description="Mapping of specialist to distinct supporting threat indicators established",
+    )
 
 
 class RiskAssessment(BaseModel):
     """Deterministic risk score and classification. Python-computed, never LLM-assigned.
 
-    Scoring contract version 1.0:
-    - base_score = max(severity_weight × confidence) across active findings
-    - corroboration_boost = min(sum of per-indicator boosts, 15.0)
-    - risk_score = clamp(base_score + corroboration_boost, 0.0, 100.0)
+    Scoring contract versions:
+    - Version 1.0 (Phase 6 legacy):
+        * base_score = max(severity_weight × confidence) across active findings
+        * corroboration_boost = min(sum of per-indicator boosts, 15.0)
+        * risk_score = clamp(base_score + corroboration_boost, 0.0, 100.0)
+    - Version 1.1 (Phase 13.4):
+        * Distinguishes Agent Agreement (shared input URLs) from Independent Corroboration.
+        * Agent agreement on same input observable awards +0.0 corroboration bonus.
+        * Genuinely distinct supporting indicators across specialists award +5.0 corroboration.
+        * Unavailable/missing evidence awards +0.0 corroboration.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -96,4 +114,4 @@ class RiskAssessment(BaseModel):
     contributing_factors: list[str]
     conflict_flag: bool
     degraded: bool
-    scoring_version: str = Field(default="1.0")
+    scoring_version: str = Field(default="1.1")

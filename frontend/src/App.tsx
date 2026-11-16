@@ -53,9 +53,9 @@ export const AppContent: React.FC = () => {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-[#0F172A] flex items-center justify-center text-slate-400">
+      <div className="min-h-screen bg-[#111512] flex items-center justify-center text-[#A0AA9F]">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+          <div className="w-6 h-6 border-2 border-[#C4E36C] border-t-transparent rounded-full animate-spin" />
           <span className="text-xs font-mono">Authenticating Operator Session...</span>
         </div>
       </div>
@@ -67,7 +67,7 @@ export const AppContent: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#0F172A] text-slate-200 flex flex-col font-sans selection:bg-blue-600/30 selection:text-white">
+    <div className="min-h-screen bg-[#111512] text-[#E9EFE3] flex flex-col font-sans selection:bg-[#C4E36C]/25 selection:text-[#E9EFE3] relative">
       {/* Top SOC Navbar */}
       <Navbar
         currentTab={currentTab}
@@ -78,7 +78,7 @@ export const AppContent: React.FC = () => {
       />
 
       {/* Main View Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5">
         {currentTab === 'dashboard' && (
           <DashboardOverview
             onSelectInvestigation={setSelectedInvestigationId}
@@ -108,40 +108,32 @@ export const AppContent: React.FC = () => {
         investigationId={selectedInvestigationId}
         isOpen={!!selectedInvestigationId}
         onClose={() => setSelectedInvestigationId(null)}
-        onInvestigationUpdated={() => {
-          updatePendingCount();
-        }}
       />
 
       {/* Trigger New Incident Modal */}
       <TriggerModal
         isOpen={isTriggerOpen}
         onClose={() => setIsTriggerOpen(false)}
-        onSuccess={(id: string) => {
-          setSelectedInvestigationId(id);
+        onSuccess={(newId) => {
+          setSelectedInvestigationId(newId);
           updatePendingCount();
         }}
       />
 
-      {/* Command Palette */}
+      {/* Quick Command Palette */}
       <CommandPalette
         isOpen={isPaletteOpen}
         onClose={() => setIsPaletteOpen(false)}
-        onSelectInvestigation={(id: string) => {
-          setSelectedInvestigationId(id);
-          setIsPaletteOpen(false);
-        }}
-        onNavigate={(tab: NavTab) => {
-          setCurrentTab(tab);
-          setIsPaletteOpen(false);
-        }}
-        onOpenTrigger={() => {
-          setIsTriggerOpen(true);
-          setIsPaletteOpen(false);
-        }}
+        onNavigate={setCurrentTab}
+        onSelectInvestigation={setSelectedInvestigationId}
+        onOpenTrigger={() => setIsTriggerOpen(true)}
       />
     </div>
   );
 };
 
-export default AppContent;
+export const App: React.FC = () => {
+  return <AppContent />;
+};
+
+export default App;

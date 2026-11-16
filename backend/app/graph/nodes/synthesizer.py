@@ -31,6 +31,7 @@ from backend.app.risk.engine import (
     SEVERITY_RANKS,
     correlate_findings,
     compute_risk_score,
+    normalize_findings,
     _partition_findings,
 )
 
@@ -45,16 +46,25 @@ def synthesizer_node(state: SecOpsInvestigationState) -> dict[str, Any]:
 
     Returns synthesis report, risk assessment, and correlated evidence in state.
     """
-    findings = state.get("findings", [])
+    raw_payload = state.get("raw_payload", {})
+    raw_findings = state.get("findings", [])
+
+    # Normalize findings: calibrate ungrounded false positives driven solely by absent external evidence (Phase 13.2)
+    findings = normalize_findings(raw_findings, raw_payload)
 
     # Correlate findings (Steps 0-2, 5)
-    correlated_evidence = correlate_findings(findings)
+    correlated_evidence = correlate_findings(findings, raw_payload=raw_payload)
 
     # Partition to get active findings for scoring (reuses the same logic)
     active, _fallback = _partition_findings(findings)
 
     # Compute risk score (Steps 3-4, 6-10)
-    risk_assessment = compute_risk_score(correlated_evidence, active)
+    risk_assessment = compute_risk_score(
+        correlated_evidence,
+        active,
+        raw_payload=raw_payload,
+        scoring_version="1.1",
+    )
 
     # Compute highest severity across ALL findings (active + fallback)
     # for backward compatibility with Phase 2 tests
@@ -82,7 +92,7 @@ def synthesizer_node(state: SecOpsInvestigationState) -> dict[str, Any]:
 
     investigation_id = state.get("investigation_id", "unknown")
     now_str = datetime.now(timezone.utc).isoformat()
-    scoring_version = getattr(risk_assessment, "scoring_version", "v1.0") or "v1.0"
+    scoring_version = getattr(risk_assessment, "scoring_version", "1.1") or "1.1"
     payload = RiskAssessedPayload(
         scoring_version=scoring_version,
         risk_score=float(risk_assessment.risk_score),
@@ -107,9 +117,28 @@ def synthesizer_node(state: SecOpsInvestigationState) -> dict[str, Any]:
     )
 
     # Build enriched SynthesisReport (backward compatible + Phase 6 fields)
+    if not active and _fallback:
+        overall_status = "inconclusive"
+        summary_text = (
+            f"Analysis inconclusive: all {len(_fallback)} specialists produced fallback findings. "
+            f"Risk is UNASSESSED; manual SOC investigation required."
+        )
+        node_status = "inconclusive"
+    elif active and _fallback:
+        overall_status = "degraded"
+        summary_text = (
+            f"Analysis degraded: {len(active)} specialist(s) succeeded, {len(_fallback)} specialist(s) failed. "
+            f"Risk assessed from partial findings ({risk_assessment.risk_level.upper()})."
+        )
+        node_status = "synthesized"
+    else:
+        overall_status = "synthesis_complete"
+        summary_text = f"Synthesized {len(findings)} findings from {len(specialist_counts)} specialists."
+        node_status = "synthesized"
+
     report = SynthesisReport(
-        summary=f"Synthesized {len(findings)} findings from {len(specialist_counts)} specialists.",
-        overall_status="synthesis_complete",
+        summary=summary_text,
+        overall_status=overall_status,
         findings_count=len(findings),
         highest_severity=highest_severity,
         risk_score=risk_assessment.risk_score,
@@ -119,6 +148,7 @@ def synthesizer_node(state: SecOpsInvestigationState) -> dict[str, Any]:
         details={
             "specialist_breakdown": specialist_counts,
             "finding_ids": [f.finding_id for f in findings],
+            "fallback_count": len(_fallback),
         },
     )
 
@@ -126,5 +156,5 @@ def synthesizer_node(state: SecOpsInvestigationState) -> dict[str, Any]:
         "synthesis": report,
         "risk_assessment": risk_assessment,
         "correlated_evidence": correlated_evidence,
-        "status": "synthesized",
+        "status": node_status,
     }

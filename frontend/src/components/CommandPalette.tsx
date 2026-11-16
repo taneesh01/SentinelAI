@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, Activity, ShieldAlert, FileText, CheckSquare, PlusCircle, LogOut, Terminal, X } from 'lucide-react';
+import { Search, Activity, ShieldAlert, FileText, CheckSquare, Plus, LogOut, Terminal, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import { InvestigationSummary } from '../types/api';
@@ -73,7 +73,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       id: 'nav-overview',
       category: 'Navigation',
       label: 'Go to SOC Dashboard Overview',
-      icon: <Activity className="w-4 h-4 text-blue-400" />,
+      icon: <Activity className="w-4 h-4 text-[#C4E36C]" />,
       action: () => {
         onNavigate('dashboard');
         onClose();
@@ -83,7 +83,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       id: 'nav-pipeline',
       category: 'Navigation',
       label: 'Go to Investigation Pipeline',
-      icon: <Terminal className="w-4 h-4 text-cyan-400" />,
+      icon: <Terminal className="w-4 h-4 text-[#8CB8D8]" />,
       action: () => {
         onNavigate('pipeline');
         onClose();
@@ -93,7 +93,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       id: 'nav-approvals',
       category: 'Navigation',
       label: 'Go to Pending Human Approvals Queue',
-      icon: <CheckSquare className="w-4 h-4 text-amber-400" />,
+      icon: <CheckSquare className="w-4 h-4 text-[#E9A34A]" />,
       action: () => {
         onNavigate('approvals');
         onClose();
@@ -102,8 +102,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     {
       id: 'nav-audit',
       category: 'Navigation',
-      label: 'Go to Cryptographic Audit Trail & Verifier',
-      icon: <FileText className="w-4 h-4 text-emerald-400" />,
+      label: 'Go to Cryptographic Audit Ledger',
+      icon: <FileText className="w-4 h-4 text-[#83B49D]" />,
       action: () => {
         onNavigate('audit');
         onClose();
@@ -111,172 +111,162 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
   ];
 
-  if (hasPermission('investigations:create')) {
-    staticActions.push({
-      id: 'action-trigger',
+  const adminActions = [];
+  if (triggerFn && hasPermission('investigations:create')) {
+    adminActions.push({
+      id: 'act-trigger',
       category: 'Actions',
-      label: 'Trigger New Security Investigation...',
-      icon: <PlusCircle className="w-4 h-4 text-blue-400" />,
+      label: 'Ingest New SecOps Event Observable',
+      icon: <Plus className="w-4 h-4 text-[#C4E36C]" />,
       action: () => {
+        triggerFn();
         onClose();
-        if (triggerFn) triggerFn();
       },
     });
   }
 
-  staticActions.push({
-    id: 'action-logout',
-    category: 'System',
-    label: 'Sign Out (Revoke Active Session)',
-    icon: <LogOut className="w-4 h-4 text-rose-400" />,
+  adminActions.push({
+    id: 'act-logout',
+    category: 'Actions',
+    label: 'Sign Out / Terminate Console Session',
+    icon: <LogOut className="w-4 h-4 text-[#F06464]" />,
     action: () => {
-      onClose();
       logout();
+      onClose();
     },
   });
 
-  // Filter static actions based on query
-  const filteredActions = staticActions.filter((a) =>
-    a.label.toLowerCase().includes(query.toLowerCase())
+  const matchingStatic = staticActions.filter(
+    (a) =>
+      a.label.toLowerCase().includes(query.toLowerCase()) ||
+      a.category.toLowerCase().includes(query.toLowerCase())
   );
 
-  // Combine items for keyboard navigation: static actions + investigation results
+  const matchingAdmin = adminActions.filter(
+    (a) =>
+      a.label.toLowerCase().includes(query.toLowerCase()) ||
+      a.category.toLowerCase().includes(query.toLowerCase())
+  );
+
   const allItems = [
-    ...filteredActions.map((a) => ({ type: 'action' as const, data: a })),
-    ...searchInvs.map((inv) => ({ type: 'inv' as const, data: inv })),
+    ...matchingStatic,
+    ...matchingAdmin,
+    ...searchInvs.map((inv) => ({
+      id: inv.investigation_id,
+      category: 'Live Investigations',
+      label: `${inv.investigation_id} [${inv.event_type}] - ${inv.status}`,
+      icon: <ShieldAlert className="w-4 h-4 text-[#E9A34A]" />,
+      action: () => {
+        onSelectInvestigation(inv.investigation_id);
+        onClose();
+      },
+    })),
   ];
 
-  // Keyboard navigation inside palette
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      onClose();
-    } else if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      setSelectedIndex((prev) => (allItems.length > 0 ? (prev + 1) % allItems.length : 0));
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setSelectedIndex((prev) =>
-        allItems.length > 0 ? (prev - 1 + allItems.length) % allItems.length : 0
-      );
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      const selected = allItems[selectedIndex];
-      if (selected) {
-        if (selected.type === 'action') {
-          selected.data.action();
-        } else {
-          onSelectInvestigation(selected.data.investigation_id);
-          onClose();
+  // Keyboard navigation
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSelectedIndex((prev) => (prev + 1) % (allItems.length || 1));
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSelectedIndex((prev) => (prev - 1 + (allItems.length || 1)) % (allItems.length || 1));
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (allItems[selectedIndex]) {
+          allItems[selectedIndex].action();
         }
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
       }
-    }
-  };
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, allItems, selectedIndex, onClose]);
 
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-2xl bg-soc-surface border border-slate-700 rounded-xl shadow-2xl overflow-hidden text-slate-200"
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={handleKeyDown}
-      >
+    <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4 bg-[#111512]/80 backdrop-blur-sm animate-fade-in">
+      <div className="w-full max-w-xl bg-[#191F1A] border border-[#394339] rounded-[4px] shadow-tac-modal overflow-hidden animate-slide-up">
         {/* Search Input Bar */}
-        <div className="flex items-center px-4 py-3 border-b border-slate-700 bg-slate-900/50">
-          <Search className="w-5 h-5 text-slate-400 mr-3 shrink-0" />
+        <div className="flex items-center px-4 py-3 border-b border-[#394339] bg-[#111512]">
+          <Search className="w-4 h-4 text-[#A0AA9F] mr-3 shrink-0" />
           <input
             ref={inputRef}
             type="text"
-            placeholder="Type a command or search investigations (Cmd+K)..."
+            placeholder="Type a command or search investigations..."
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
               setSelectedIndex(0);
             }}
-            className="w-full bg-transparent text-sm text-white placeholder-slate-400 focus:outline-none"
+            className="w-full bg-transparent text-[#E9EFE3] placeholder-[#6C776B] text-xs font-mono focus:outline-none"
           />
-          <button
-            onClick={onClose}
-            className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 focus:outline-none"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          {query && (
+            <button
+              onClick={() => setQuery('')}
+              className="p-1 rounded-[2px] text-[#A0AA9F] hover:text-[#E9EFE3]"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
-        {/* Results List */}
-        <div className="max-h-96 overflow-y-auto p-2 space-y-1">
+        {/* Action Results List */}
+        <div className="max-h-80 overflow-y-auto p-2 space-y-1">
           {allItems.length === 0 ? (
-            <div className="py-8 text-center text-sm text-slate-400">
-              {isSearching ? 'Searching investigations...' : 'No matching commands or investigations found.'}
+            <div className="p-6 text-center text-xs font-mono text-[#A0AA9F]">
+              {isSearching ? 'Querying telemetry engine...' : 'No matching commands or investigations.'}
             </div>
           ) : (
             allItems.map((item, idx) => {
               const isSelected = idx === selectedIndex;
-              if (item.type === 'action') {
-                const action = item.data;
-                return (
-                  <div
-                    key={action.id}
-                    onClick={() => action.action()}
-                    onMouseEnter={() => setSelectedIndex(idx)}
-                    className={`flex items-center justify-between px-3 py-2.5 rounded-lg text-sm cursor-pointer transition-colors ${
-                      isSelected ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-800'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      {action.icon}
-                      <span className="font-medium">{action.label}</span>
-                    </div>
-                    <span className={`text-[11px] uppercase tracking-wider font-mono px-1.5 py-0.5 rounded ${
-                      isSelected ? 'bg-blue-700 text-blue-100' : 'bg-slate-800 text-slate-400'
-                    }`}>
-                      {action.category}
-                    </span>
+              return (
+                <div
+                  key={item.id}
+                  onClick={() => item.action()}
+                  onMouseEnter={() => setSelectedIndex(idx)}
+                  className={`flex items-center justify-between px-3 py-2 rounded-[3px] text-xs cursor-pointer transition-colors ${
+                    isSelected
+                      ? 'bg-[#263027] text-[#E9EFE3] border-l-2 border-[#C4E36C]'
+                      : 'text-[#A0AA9F] hover:bg-[#222B23] hover:text-[#E9EFE3]'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 truncate">
+                    {item.icon}
+                    <span className="truncate font-sans font-medium">{item.label}</span>
                   </div>
-                );
-              } else {
-                const inv = item.data;
-                return (
-                  <div
-                    key={inv.investigation_id}
-                    onClick={() => {
-                      onSelectInvestigation(inv.investigation_id);
-                      onClose();
-                    }}
-                    onMouseEnter={() => setSelectedIndex(idx)}
-                    className={`flex items-center justify-between px-3 py-2.5 rounded-lg text-sm cursor-pointer transition-colors ${
-                      isSelected ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-800'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0" />
-                      <div>
-                        <div className="font-mono text-xs font-semibold">{inv.investigation_id}</div>
-                        <div className="text-[11px] text-slate-400 opacity-90">
-                          {inv.event_type} • {inv.risk_level || 'unassigned'}
-                        </div>
-                      </div>
-                    </div>
-                    <span className="text-xs font-mono">{inv.status}</span>
-                  </div>
-                );
-              }
+                  <span className="text-[10px] font-mono text-[#6C776B] uppercase shrink-0 ml-2">
+                    {item.category}
+                  </span>
+                </div>
+              );
             })
           )}
         </div>
 
-        {/* Footer Shortcut Hints */}
-        <div className="px-4 py-2 border-t border-slate-800 bg-slate-900/80 text-[11px] text-slate-400 flex items-center justify-between font-mono">
+        {/* Footer Keyboard Hints */}
+        <div className="px-3.5 py-2 border-t border-[#394339] bg-[#111512] flex items-center justify-between text-[11px] font-mono text-[#A0AA9F]">
           <div className="flex items-center gap-3">
-            <span>↑↓ Navigate</span>
-            <span>↵ Select</span>
-            <span>Esc Close</span>
+            <span className="flex items-center gap-1">
+              <kbd className="px-1 py-0.2 rounded-[2px] bg-[#263027] border border-[#394339] text-[10px] text-[#E9EFE3]">↑↓</kbd>
+              Navigate
+            </span>
+            <span className="flex items-center gap-1">
+              <kbd className="px-1 py-0.2 rounded-[2px] bg-[#263027] border border-[#394339] text-[10px] text-[#E9EFE3]">↵</kbd>
+              Execute
+            </span>
           </div>
-          <span className="text-slate-400">SentinelAI SOC 1.0</span>
+          <span className="flex items-center gap-1">
+            <kbd className="px-1 py-0.2 rounded-[2px] bg-[#263027] border border-[#394339] text-[10px] text-[#E9EFE3]">ESC</kbd>
+            Dismiss
+          </span>
         </div>
       </div>
     </div>

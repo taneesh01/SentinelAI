@@ -30,30 +30,29 @@ export const LoginView: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 bg-[#0F172A] text-slate-100 antialiased selection:bg-blue-600 selection:text-white">
-      {/* Cyber Grid Background Effect */}
-      <div className="absolute inset-0 bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:24px_24px] opacity-40 pointer-events-none"></div>
-
-      <div className="w-full max-w-md relative z-10">
-        <div className="bg-[#1E293B] border border-slate-700/80 rounded-2xl shadow-2xl p-8 backdrop-blur-sm">
+    <div className="min-h-screen w-full flex items-center justify-center p-4 bg-[#111512] text-[#E9EFE3] antialiased selection:bg-[#C4E36C]/25 selection:text-[#E9EFE3] relative">
+      <div className="w-full max-w-md relative z-10 animate-fade-in">
+        <div className="bg-[#191F1A] border border-[#394339] rounded-[4px] shadow-tac-modal p-8 sm:p-10">
           {/* Logo & Header */}
           <div className="flex flex-col items-center text-center mb-8">
-            <div className="p-3 rounded-xl bg-blue-600/15 border border-blue-500/40 text-blue-400 mb-3 shadow-lg shadow-blue-500/10">
-              <Shield className="w-8 h-8" />
+            <div className="p-3 rounded-[3px] bg-[#111512] border border-[#394339] text-[#C4E36C] mb-4">
+              <Shield className="w-7 h-7 text-[#C4E36C]" />
             </div>
-            <h1 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+            <h1 className="text-xl font-extrabold tracking-tight text-[#E9EFE3] flex items-center gap-2 font-sans">
               SentinelAI
-              <span className="text-xs font-mono font-medium px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/30">
+              <span className="text-[10px] font-mono font-semibold px-1.5 py-0.2 rounded-[2px] bg-[#263027] text-[#C4E36C] border border-[#394339]">
                 SOC 1.0
               </span>
             </h1>
-            <p className="text-xs text-slate-400 mt-1">Autonomous SecOps Investigation & Response Console</p>
+            <p className="text-xs text-[#A0AA9F] mt-1 font-mono">
+              Deterministic Autonomous SecOps Console
+            </p>
           </div>
 
           {/* Error Banner */}
           {error && (
-            <div className="mb-6 p-3.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-mono flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <div className="mb-6 p-3 rounded-[3px] bg-[#F06464]/10 border border-[#F06464]/40 text-[#F06464] text-xs font-mono flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#F06464]" />
               <span>{error}</span>
             </div>
           )}
@@ -61,11 +60,11 @@ export const LoginView: React.FC = () => {
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label htmlFor="usernameInput" className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5 font-mono">
-                Operator Username
+              <label htmlFor="usernameInput" className="block text-xs font-semibold text-[#A0AA9F] uppercase tracking-wider mb-1.5 font-mono">
+                Username
               </label>
               <div className="relative">
-                <User className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
+                <User className="w-4 h-4 text-[#A0AA9F] absolute left-3 top-3" />
                 <input
                   id="usernameInput"
                   type="text"
@@ -74,26 +73,25 @@ export const LoginView: React.FC = () => {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   disabled={isSubmitting}
-                  className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 font-mono transition-colors"
+                  className="w-full pl-9 pr-3 py-2 rounded-[3px] bg-[#111512] border border-[#394339] text-xs text-[#E9EFE3] placeholder-[#6C776B] focus:outline-none focus:border-[#C4E36C] font-mono transition-colors"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="passwordInput" className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5 font-mono">
-                Operator Secret / Password
+              <label htmlFor="passwordInput" className="block text-xs font-semibold text-[#A0AA9F] uppercase tracking-wider mb-1.5 font-mono">
+                Password
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
+                <Lock className="w-4 h-4 text-[#A0AA9F] absolute left-3 top-3" />
                 <input
                   id="passwordInput"
                   type="password"
-                  required
                   placeholder="••••••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   disabled={isSubmitting}
-                  className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 font-mono transition-colors"
+                  className="w-full pl-9 pr-3 py-2 rounded-[3px] bg-[#111512] border border-[#394339] text-xs text-[#E9EFE3] placeholder-[#6C776B] focus:outline-none focus:border-[#C4E36C] font-mono transition-colors"
                 />
               </div>
             </div>
@@ -101,59 +99,61 @@ export const LoginView: React.FC = () => {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-2.5 px-4 mt-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-lg shadow-blue-600/20 flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+              className="w-full py-2.5 px-4 rounded-[3px] bg-[#C4E36C] hover:bg-[#D4EE85] text-[#111512] font-semibold text-xs flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
             >
-              <span>{isSubmitting ? 'Authenticating with PBKDF2...' : 'Authenticate to SecOps Console'}</span>
-              <ArrowRight className="w-4 h-4" />
+              <span>{isSubmitting ? 'Authenticating Operator...' : 'Authenticate to SecOps Console'}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </form>
 
-          {/* Quick RBAC Role Presets for Testing & Demonstration */}
-          <div className="mt-8 pt-6 border-t border-slate-700/60">
-            <span className="text-[11px] font-mono text-slate-400 block mb-2 font-medium uppercase tracking-wider">
-              Quick Role Switch (Demo Credentials):
+          {/* Quick-credential Preset Buttons */}
+          <div className="mt-8 pt-6 border-t border-[#394339]">
+            <span className="block text-[11px] font-mono text-[#A0AA9F] mb-2.5 text-center">
+              Quick Role Authentication Presets
             </span>
-            <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => setCredentials('admin', 'admin-password-123')}
-                className="p-2 rounded bg-slate-900/60 hover:bg-slate-800 border border-slate-700/80 text-left transition-colors text-slate-300"
+                onClick={() => setCredentials('admin', '')}
+                className="px-2.5 py-1.5 rounded-[3px] bg-[#263027] hover:bg-[#222B23] border border-[#394339] text-xs font-mono text-[#E9EFE3] flex items-center justify-between transition-colors"
               >
-                <span className="text-purple-400 font-bold block">admin</span>
-                <span className="text-slate-500 text-[10px]">Full Control Plane</span>
+                <span>admin</span>
+                <span className="text-[10px] text-[#A0AA9F]">superuser</span>
               </button>
+
               <button
                 type="button"
-                onClick={() => setCredentials('approver', 'approver-secret')}
-                className="p-2 rounded bg-slate-900/60 hover:bg-slate-800 border border-slate-700/80 text-left transition-colors text-slate-300"
+                onClick={() => setCredentials('approver', '')}
+                className="px-2.5 py-1.5 rounded-[3px] bg-[#263027] hover:bg-[#222B23] border border-[#394339] text-xs font-mono text-[#E9EFE3] flex items-center justify-between transition-colors"
               >
-                <span className="text-amber-400 font-bold block">approver</span>
-                <span className="text-slate-500 text-[10px]">Decision Authority</span>
+                <span>approver</span>
+                <span className="text-[10px] text-[#E9A34A]">hitl-gate</span>
               </button>
+
               <button
                 type="button"
-                onClick={() => setCredentials('analyst', 'analyst-secret')}
-                className="p-2 rounded bg-slate-900/60 hover:bg-slate-800 border border-slate-700/80 text-left transition-colors text-slate-300"
+                onClick={() => setCredentials('analyst', '')}
+                className="px-2.5 py-1.5 rounded-[3px] bg-[#263027] hover:bg-[#222B23] border border-[#394339] text-xs font-mono text-[#E9EFE3] flex items-center justify-between transition-colors"
               >
-                <span className="text-blue-400 font-bold block">analyst</span>
-                <span className="text-slate-500 text-[10px]">Trigger & Triage</span>
+                <span>analyst</span>
+                <span className="text-[10px] text-[#8CB8D8]">triage</span>
               </button>
+
               <button
                 type="button"
-                onClick={() => setCredentials('auditor', 'auditor-secret')}
-                className="p-2 rounded bg-slate-900/60 hover:bg-slate-800 border border-slate-700/80 text-left transition-colors text-slate-300"
+                onClick={() => setCredentials('auditor', '')}
+                className="px-2.5 py-1.5 rounded-[3px] bg-[#263027] hover:bg-[#222B23] border border-[#394339] text-xs font-mono text-[#E9EFE3] flex items-center justify-between transition-colors"
               >
-                <span className="text-emerald-400 font-bold block">auditor</span>
-                <span className="text-slate-500 text-[10px]">Read-Only Audit</span>
+                <span>auditor</span>
+                <span className="text-[10px] text-[#68B99A]">compliance</span>
               </button>
             </div>
           </div>
-        </div>
 
-        {/* Security Statement Footer */}
-        <div className="mt-6 text-center text-xs text-slate-500 font-mono flex items-center justify-center gap-1.5">
-          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-          <span>PBKDF2-HMAC-SHA256 • NIST SP 800-63B-4 • Token Bound</span>
+          <div className="mt-6 flex items-center justify-center gap-1.5 text-[10px] font-mono text-[#6C776B]">
+            <CheckCircle2 className="w-3 h-3 text-[#68B99A]" />
+            <span>PBKDF2 SHA-256 Hashing • Policy Guardrails Enforced</span>
+          </div>
         </div>
       </div>
     </div>

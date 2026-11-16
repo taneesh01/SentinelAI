@@ -39,6 +39,10 @@ PLACEHOLDER_ROUTING_HEURISTICS: dict[str, list[SpecialistType]] = {
     "email": ["phishing_analyst", "threat_intel"],
     "domain": ["threat_intel", "attack_surface"],
     "mixed": ["phishing_analyst", "threat_intel", "attack_surface"],
+    "phishing": ["phishing_analyst", "threat_intel"],
+    "ransomware": ["threat_intel", "attack_surface"],
+    "brute_force": ["attack_surface", "threat_intel"],
+    "port_scan": ["attack_surface", "threat_intel"],
 }
 
 
@@ -81,6 +85,15 @@ def supervisor_node(state: SecOpsInvestigationState) -> dict[str, Any]:
     consumption.ensure_consumption_table(audit_recorder.store.db_path)
 
     now_str = datetime.now(timezone.utc).isoformat()
+    outcome_detail = f"Investigation initiated for event_type '{event_type}'"
+    evidence_hash = (raw_payload.get("evidence_hash") or state.get("evidence_hash")) if isinstance(raw_payload, dict) else state.get("evidence_hash")
+    sub_id = (raw_payload.get("evidence_submission_id") or state.get("evidence_submission_id")) if isinstance(raw_payload, dict) else state.get("evidence_submission_id")
+    if evidence_hash:
+        sub_part = f" [sub_id:{sub_id}]" if sub_id else ""
+        outcome_detail += f"{sub_part} [evidence_hash:{evidence_hash}]"
+    if len(outcome_detail) > 256:
+        outcome_detail = outcome_detail[:256]
+
     audit_recorder.emit(
         event_type=AuditEventType.INVESTIGATION_STARTED,
         timestamp=now_str,
@@ -89,7 +102,7 @@ def supervisor_node(state: SecOpsInvestigationState) -> dict[str, Any]:
         actor="supervisor",
         actor_type="system_component",
         outcome="SUCCESS",
-        outcome_detail=f"Investigation initiated for event_type '{event_type}'",
+        outcome_detail=outcome_detail,
         payload=InvestigationStartedPayload(
             trigger_type=event_type,
             selected_specialists=list(selected_specialists)[:10],

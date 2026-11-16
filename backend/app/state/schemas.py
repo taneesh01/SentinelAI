@@ -21,6 +21,7 @@ InvestigationStatus = Literal[
     "synthesized",
     "completed",
     "failed",
+    "inconclusive",
 ]
 
 
@@ -63,7 +64,7 @@ class SynthesisReport(BaseModel):
     highest_severity: FindingSeverity = Field(default="info", description="Highest severity among all findings")
     # Phase 6 additions — all have defaults for backward compatibility
     risk_score: float = Field(default=0.0, ge=0.0, le=100.0, description="Deterministic composite risk score")
-    risk_level: Literal["low", "medium", "high", "critical"] = Field(
+    risk_level: Literal["low", "medium", "high", "critical", "unassessed"] = Field(
         default="low", description="Categorical risk level from deterministic scoring"
     )
     conflict_detected: bool = Field(default=False, description="True if cross-specialist severity conflict found")

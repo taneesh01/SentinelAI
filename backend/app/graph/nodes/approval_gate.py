@@ -88,7 +88,11 @@ def approval_gate_node(state: dict[str, Any]) -> dict[str, Any]:
             return _skip(investigation_id, plan, "BLOCKED_PLAN_NOT_ELIGIBLE", audit_recorder=audit_recorder)
 
         # ── Gate 3: Zero-action plans auto-skipped (D1) ──────────
-        if len(plan.actions) == 0:
+        has_actionable = any(
+            (a.get("action_type") if isinstance(a, dict) else getattr(a, "action_type", None)) != "no_action_recommended"
+            for a in plan.actions
+        )
+        if len(plan.actions) == 0 or not has_actionable:
             return _skip(investigation_id, plan, "SKIPPED_NO_ACTIONS", audit_recorder=audit_recorder)
 
         # ── Gate 4: Plan TTL ─────────────────────────────────────

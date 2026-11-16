@@ -1,7 +1,7 @@
 """
 LLM integration, prompt generation, tool dispatch, and timeout management for SentinelAI.
 """
-from backend.app.llm.client import call_ollama_chat
+from backend.app.llm.client import call_ollama_chat, warmup_ollama
 from backend.app.llm.prompts import (
     build_corrective_prompt,
     build_specialist_prompt,
@@ -19,6 +19,7 @@ from backend.app.llm.tools import (
 
 __all__ = [
     "call_ollama_chat",
+    "warmup_ollama",
     "DeadlineTracker",
     "format_untrusted_payload",
     "format_untrusted_tool_result",

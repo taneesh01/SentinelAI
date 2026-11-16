@@ -3,25 +3,107 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    color-scheme: dark;
+    --tac-bg: #111512;
+    --tac-surface: #191F1A;
+    --tac-elevated: #263027;
+    --tac-hover: #222B23;
+    --tac-border: #394339;
+    --tac-border-subtle: #252D26;
+    --tac-border-active: #546354;
+    --tac-primary: #E9EFE3;
+    --tac-secondary: #A0AA9F;
+    --tac-muted: #6C776B;
+    --tac-accent: #C4E36C;
+    --tac-accent-hover: #D4EE85;
+    --tac-accent-secondary: #83B49D;
+    --tac-critical: #F06464;
+    --tac-high: #E9A34A;
+    --tac-medium: #E5D36D;
+    --tac-low: #83B49D;
+    --tac-success: #68B99A;
+    --tac-info: #8CB8D8;
+  }
+
   body {
-    @apply bg-soc-bg text-soc-text font-sans;
-    background-color: #0F172A;
-    color: #F8FAFC;
+    background-color: var(--tac-bg);
+    color: var(--tac-primary);
+    font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    overflow-x: hidden;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
   }
 }
 
-/* Custom scrollbars for cyber SOC aesthetic */
+/* Precision Tactical Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0F172A;
+  background: #111512;
 }
 ::-webkit-scrollbar-thumb {
-  background: #334155;
-  border-radius: 3px;
+  background: #263027;
+  border-radius: 2px;
+  border: 1px solid #394339;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: #394339;
+}
+
+/* Centralized Component Utilities */
+.tac-panel {
+  background-color: #191F1A;
+  border: 1px solid #394339;
+  border-radius: 4px;
+}
+
+.tac-panel-elevated {
+  background-color: #263027;
+  border: 1px solid #394339;
+  border-radius: 4px;
+}
+
+.tac-input {
+  background-color: #111512;
+  border: 1px solid #394339;
+  color: #E9EFE3;
+  border-radius: 3px;
+  transition: border-color 0.15s;
+}
+.tac-input:focus {
+  outline: none;
+  border-color: #C4E36C;
+  box-shadow: 0 0 0 1px #C4E36C;
+}
+
+.tac-btn-primary {
+  background-color: #C4E36C;
+  color: #111512;
+  font-weight: 600;
+  border-radius: 3px;
+  transition: background-color 0.15s, opacity 0.15s;
+}
+.tac-btn-primary:hover {
+  background-color: #D4EE85;
+}
+.tac-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.tac-btn-secondary {
+  background-color: #263027;
+  border: 1px solid #394339;
+  color: #E9EFE3;
+  border-radius: 3px;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.tac-btn-secondary:hover {
+  background-color: #222B23;
+  border-color: #546354;
 }

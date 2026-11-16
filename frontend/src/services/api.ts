@@ -9,6 +9,11 @@ import {
   AuditEvent,
   ChainVerificationResult,
   AuditMismatch,
+  IncidentCategory,
+  EvidenceSourceType,
+  EvidenceParsingResult,
+  ExtractedObservables,
+  EvidenceSubmissionRecord,
 } from '../types/api';
 
 class ApiClient {
@@ -107,12 +112,22 @@ class ApiClient {
   }
 
   // --- Statistics ---
-  public async getSummaryStats(): Promise<SummaryStatsResponse> {
-    return this.request<SummaryStatsResponse>('/stats/summary');
+  public async getSummaryStats(params: {
+    is_test?: boolean;
+    include_test?: boolean;
+  } = {}): Promise<SummaryStatsResponse> {
+    const query = new URLSearchParams();
+    if (params.is_test !== undefined) query.set('is_test', String(params.is_test));
+    if (params.include_test !== undefined) query.set('include_test', String(params.include_test));
+    const qs = query.toString();
+    return this.request<SummaryStatsResponse>(qs ? `/stats/summary?${qs}` : '/stats/summary');
   }
 
-  public async getStatsSummary(): Promise<SummaryStatsResponse> {
-    return this.getSummaryStats();
+  public async getStatsSummary(params: {
+    is_test?: boolean;
+    include_test?: boolean;
+  } = {}): Promise<SummaryStatsResponse> {
+    return this.getSummaryStats(params);
   }
 
   // --- Investigations ---
@@ -123,6 +138,8 @@ class ApiClient {
     risk_level?: string;
     created_after?: string;
     created_before?: string;
+    is_test?: boolean;
+    include_test?: boolean;
   } = {}): Promise<PaginatedInvestigationsResponse> {
     const query = new URLSearchParams();
     if (params.limit !== undefined) query.set('limit', String(params.limit));
@@ -131,6 +148,8 @@ class ApiClient {
     if (params.risk_level && params.risk_level !== 'all') query.set('risk_level', params.risk_level);
     if (params.created_after) query.set('created_after', params.created_after);
     if (params.created_before) query.set('created_before', params.created_before);
+    if (params.is_test !== undefined) query.set('is_test', String(params.is_test));
+    if (params.include_test !== undefined) query.set('include_test', String(params.include_test));
 
     const queryString = query.toString();
     const url = queryString ? `/investigations?${queryString}` : '/investigations';
@@ -145,11 +164,57 @@ class ApiClient {
     event_type: string;
     raw_payload: Record<string, any>;
     investigation_id?: string;
+    is_test?: boolean;
   }): Promise<any> {
     return this.request<any>('/investigations', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
+  }
+
+  // --- Evidence Ingestion APIs ---
+  public async parseEvidence(payload: {
+    category: IncidentCategory;
+    evidence_text?: string;
+    urls?: string[];
+    context?: Record<string, any>;
+  }): Promise<EvidenceParsingResult> {
+    return this.request<EvidenceParsingResult>('/ingest/parse', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  public async uploadEvidence(payload: {
+    category: IncidentCategory;
+    filename: string;
+    file_content_base64?: string;
+    file_text?: string;
+    evidence_text?: string;
+    context?: Record<string, any>;
+  }): Promise<EvidenceParsingResult> {
+    return this.request<EvidenceParsingResult>('/ingest/upload', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  public async dispatchEvidence(payload: {
+    category: IncidentCategory;
+    investigation_id?: string;
+    observables: ExtractedObservables;
+    context?: Record<string, any>;
+    is_test?: boolean;
+    evidence_source?: EvidenceSourceType;
+  }): Promise<any> {
+    return this.request<any>('/ingest/dispatch', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  public async getInvestigationEvidence(investigationId: string): Promise<EvidenceSubmissionRecord[]> {
+    return this.request<EvidenceSubmissionRecord[]>(`/investigations/${encodeURIComponent(investigationId)}/evidence`);
   }
 
   // --- Approvals ---

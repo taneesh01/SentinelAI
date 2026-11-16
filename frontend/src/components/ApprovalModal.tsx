@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
-import { X, ShieldAlert, CheckCircle, XCircle, AlertTriangle, UserCheck } from 'lucide-react';
+import { X, ShieldAlert, CheckCircle, XCircle, AlertTriangle } from 'lucide-react';
 import { api } from '../services/api';
-import { useAuth } from '../context/AuthContext';
 import { ApprovalDecisionRequest, ActionSummary } from '../types/api';
 
 interface ApprovalModalProps {
@@ -31,7 +30,6 @@ export const ApprovalModal: React.FC<ApprovalModalProps> = ({
   onConfirm,
   isSubmitting: externalSubmitting = false,
 }) => {
-  const { user } = useAuth();
   const [decision, setDecision] = useState<'APPROVED' | 'REJECTED'>(
     mode === 'reject' ? 'REJECTED' : 'APPROVED'
   );
@@ -76,141 +74,136 @@ export const ApprovalModal: React.FC<ApprovalModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-      <div className="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-xl shadow-2xl overflow-hidden text-slate-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#111512]/80 backdrop-blur-sm animate-fade-in">
+      <div className="w-full max-w-lg bg-[#191F1A] border border-[#394339] rounded-[4px] shadow-tac-modal overflow-hidden text-[#E9EFE3] animate-slide-up">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-700 bg-slate-950/60 flex items-center justify-between">
+        <div className="px-5 py-3.5 border-b border-[#394339] bg-[#111512] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <ShieldAlert className="w-5 h-5 text-amber-400" />
-            <h3 className="font-semibold text-white text-sm">Human Approval Gate</h3>
+            <div className="p-1 rounded-[2px] bg-[#263027] border border-[#E9A34A]/40 text-[#E9A34A]">
+              <ShieldAlert className="w-4 h-4 text-[#E9A34A]" />
+            </div>
+            <div>
+              <h3 className="font-semibold text-[#E9EFE3] text-sm tracking-tight font-sans">
+                Human Approval Gate
+              </h3>
+              <span className="text-[10px] font-mono text-[#A0AA9F]">
+                Phase 8 Policy Gate Checkpoint
+              </span>
+            </div>
           </div>
           <button
             onClick={onClose}
             disabled={isSubmitting}
-            className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="p-1 rounded-[2px] text-[#A0AA9F] hover:text-[#E9EFE3] hover:bg-[#263027]"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {error && (
-            <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-mono">
-              {error}
-            </div>
-          )}
+        {/* Warning notification */}
+        <div className="mx-5 mt-4 p-3 rounded-[3px] bg-[#E9A34A]/10 border border-[#E9A34A]/30 text-xs font-mono text-[#E9A34A] flex items-start gap-2.5">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#E9A34A]" />
+          <div>
+            <span className="font-bold block">Standing Rule: Human Decision Gate</span>
+            <span className="text-[11px] text-[#E9EFE3]/80">
+              Deterministic code enforces execution. Your digital signature will be cryptographically bound into the immutable audit trail.
+            </span>
+          </div>
+        </div>
 
-          {/* Context Info */}
-          <div className="p-3 rounded-lg bg-slate-950/50 border border-slate-800 font-mono text-xs space-y-1.5">
+        {error && (
+          <div className="mx-5 mt-3 p-3 rounded-[3px] bg-[#F06464]/10 border border-[#F06464]/40 text-[#F06464] text-xs font-mono">
+            {error}
+          </div>
+        )}
+
+        {/* Form Body */}
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          <div className="p-3 rounded-[3px] bg-[#111512] border border-[#394339] space-y-1.5 font-mono text-xs">
             <div className="flex justify-between">
-              <span className="text-slate-400">Investigation:</span>
-              <span className="text-white font-semibold">{investigationId}</span>
+              <span className="text-[#A0AA9F]">Target Investigation:</span>
+              <span className="font-semibold text-[#E9EFE3]">{investigationId}</span>
             </div>
-            {plan?.plan_id && (
-              <div className="flex justify-between">
-                <span className="text-slate-400">Plan ID:</span>
-                <span className="text-blue-400">{plan.plan_id}</span>
-              </div>
-            )}
-            {plan?.content_hash && (
-              <div className="flex justify-between">
-                <span className="text-slate-400">Content Hash:</span>
-                <span className="text-slate-300 truncate max-w-[240px]">{plan.content_hash}</span>
-              </div>
-            )}
             <div className="flex justify-between">
-              <span className="text-slate-400">Reviewer ID:</span>
-              <span className="text-emerald-400 flex items-center gap-1">
-                <UserCheck className="w-3.5 h-3.5" />
-                {user?.username} ({user?.role})
-              </span>
+              <span className="text-[#A0AA9F]">Mitigation Plan:</span>
+              <span className="font-semibold text-[#8CB8D8]">{planId}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[#A0AA9F]">Content Hash (SHA-256):</span>
+              <span className="font-semibold text-[#C4E36C] truncate max-w-xs">{contentHash}</span>
             </div>
           </div>
 
-          {/* Decision Selection */}
-          <div className="space-y-2">
-            <label className="block text-xs font-semibold text-white uppercase tracking-wider">
-              Consequential Decision
+          <div>
+            <label className="block text-xs font-medium text-[#A0AA9F] font-sans mb-1.5">
+              Authorization Decision
             </label>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setDecision('APPROVED')}
-                disabled={isSubmitting}
-                className={`flex items-center justify-center gap-2 p-3 rounded-lg border text-xs font-semibold transition-all ${
+                className={`py-2 px-3 rounded-[3px] text-xs font-sans font-semibold border flex items-center justify-center gap-2 transition-colors ${
                   decision === 'APPROVED'
-                    ? 'bg-emerald-600/20 border-emerald-500 text-emerald-400 ring-1 ring-emerald-500/50'
-                    : 'bg-slate-950/40 border-slate-700 text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+                    ? 'bg-[#68B99A]/15 border-[#68B99A] text-[#68B99A]'
+                    : 'bg-[#111512] border-[#394339] text-[#A0AA9F] hover:bg-[#222B23]'
                 }`}
               >
-                <CheckCircle className="w-4 h-4" />
-                Approve & Execute
+                <CheckCircle className="w-3.5 h-3.5 text-[#68B99A]" />
+                Authorize & Execute
               </button>
+
               <button
                 type="button"
                 onClick={() => setDecision('REJECTED')}
-                disabled={isSubmitting}
-                className={`flex items-center justify-center gap-2 p-3 rounded-lg border text-xs font-semibold transition-all ${
+                className={`py-2 px-3 rounded-[3px] text-xs font-sans font-semibold border flex items-center justify-center gap-2 transition-colors ${
                   decision === 'REJECTED'
-                    ? 'bg-rose-600/20 border-rose-500 text-rose-400 ring-1 ring-rose-500/50'
-                    : 'bg-slate-950/40 border-slate-700 text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+                    ? 'bg-[#F06464]/15 border-[#F06464] text-[#F06464]'
+                    : 'bg-[#111512] border-[#394339] text-[#A0AA9F] hover:bg-[#222B23]'
                 }`}
               >
-                <XCircle className="w-4 h-4" />
-                Reject Plan
+                <XCircle className="w-3.5 h-3.5 text-[#F06464]" />
+                Reject Mitigation
               </button>
             </div>
           </div>
 
-          {/* Decision Warning */}
-          <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-300/90 text-xs flex items-start gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>
-              {decision === 'APPROVED'
-                ? 'Consequential actions in the approved plan will execute immediately on an autonomous worker thread.'
-                : 'Execution will be skipped and marked rejected. The approval gate checkpoint will be permanently closed.'}
-            </span>
-          </div>
-
-          {/* Reviewer Comment */}
-          <div className="space-y-1.5">
-            <label htmlFor="reviewerComment" className="block text-xs font-semibold text-white uppercase tracking-wider">
-              Reviewer Audit Justification / Comment
+          <div>
+            <label className="block text-xs font-medium text-[#A0AA9F] font-sans mb-1">
+              Reviewer Justification & Rationale <span className="text-[#6C776B] font-mono">(Recorded in Ledger)</span>
             </label>
             <textarea
-              id="reviewerComment"
               rows={3}
-              placeholder={
-                decision === 'APPROVED'
-                  ? 'Approved based on IOC validation and containment necessity...'
-                  : 'Rejected due to asset business impact...'
-              }
+              placeholder="Approved based on IOC validation and containment protocol."
               value={comment}
               onChange={(e) => setComment(e.target.value)}
-              disabled={isSubmitting}
-              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-blue-500"
+              className="w-full p-2.5 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#E9EFE3] placeholder-[#6C776B] focus:outline-none focus:border-[#C4E36C]"
             />
           </div>
 
-          {/* Footer Controls */}
-          <div className="pt-2 flex items-center justify-end gap-3 border-t border-slate-800">
+          {/* Action buttons */}
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#394339]">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-4 py-2 rounded-lg border border-slate-700 hover:bg-slate-800 text-xs font-medium text-slate-300 transition-colors"
+              className="px-3.5 py-1.5 rounded-[3px] bg-[#263027] border border-[#394339] text-xs text-[#E9EFE3] hover:bg-[#222B23] transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className={`px-4 py-2 rounded-lg text-xs font-semibold text-white shadow-sm flex items-center gap-1.5 transition-colors ${
-                decision === 'APPROVED' ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-rose-600 hover:bg-rose-500'
-              } disabled:opacity-50`}
+              className={`px-4 py-1.5 rounded-[3px] text-xs font-semibold font-sans transition-colors disabled:opacity-50 ${
+                decision === 'APPROVED'
+                  ? 'bg-[#C4E36C] hover:bg-[#D4EE85] text-[#111512]'
+                  : 'bg-[#F06464] hover:bg-[#F06464]/80 text-[#111512]'
+              }`}
             >
-              {isSubmitting ? 'Recording Decision...' : decision === 'APPROVED' ? 'Confirm Approval' : 'Confirm Rejection'}
+              {isSubmitting
+                ? 'Recording Decision...'
+                : decision === 'APPROVED'
+                ? 'Confirm Approval'
+                : 'Confirm Rejection'}
             </button>
           </div>
         </form>

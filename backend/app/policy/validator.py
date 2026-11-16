@@ -474,7 +474,7 @@ def stamp_plan(
     *,
     now: datetime | None = None,
     plan_uuid: str | None = None,
-    planner_model_id: str = "llama3.1:8b",
+    planner_model_id: str = "llama3.2:3b",
     planner_model_version: str = "unknown",
 ) -> tuple[ResponsePlan, ValidationResult]:
     """Stamp a validated verdict into a complete ResponsePlan + ValidationResult.

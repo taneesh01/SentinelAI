@@ -20,46 +20,29 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   subtext,
   subtitle,
   icon,
-  accentColor,
-  variant,
+  accentColor: _accentColor,
+  variant = 'default',
   onClick,
   className = '',
 }) => {
   const displayLabel = label || title || '';
   const displaySubtext = subtext || subtitle;
 
-  // Resolve color from variant or accentColor
-  let resolvedColor: 'blue' | 'amber' | 'emerald' | 'rose' | 'purple' | 'slate' = 'slate';
-  if (accentColor) {
-    resolvedColor = accentColor;
-  } else if (variant) {
-    const variantMap: Record<string, 'blue' | 'amber' | 'emerald' | 'rose' | 'slate'> = {
-      default: 'slate',
-      info: 'blue',
-      warning: 'amber',
-      danger: 'rose',
-      success: 'emerald',
-    };
-    resolvedColor = variantMap[variant] || 'slate';
-  }
+  const variantStyles = {
+    default: 'border-[#394339] hover:border-[#546354]',
+    info: 'border-[#8CB8D8]/40 hover:border-[#8CB8D8]/60',
+    warning: 'border-[#E9A34A]/40 hover:border-[#E9A34A]/60',
+    danger: 'border-[#F06464]/40 hover:border-[#F06464]/60',
+    success: 'border-[#68B99A]/40 hover:border-[#68B99A]/60',
+  }[variant] || 'border-[#394339]';
 
-  const colorMap = {
-    blue: 'border-blue-500/30 hover:border-blue-500/60 bg-blue-500/5',
-    amber: 'border-amber-500/30 hover:border-amber-500/60 bg-amber-500/5',
-    emerald: 'border-emerald-500/30 hover:border-emerald-500/60 bg-emerald-500/5',
-    rose: 'border-rose-500/30 hover:border-rose-500/60 bg-rose-500/5',
-    purple: 'border-purple-500/30 hover:border-purple-500/60 bg-purple-500/5',
-    slate: 'border-slate-800 hover:border-slate-700 bg-slate-900/60',
-  };
-
-  const textMap = {
-    blue: 'text-blue-400',
-    amber: 'text-amber-400',
-    emerald: 'text-emerald-400',
-    rose: 'text-rose-400',
-    purple: 'text-purple-400',
-    slate: 'text-slate-300',
-  };
+  const variantValueColor = {
+    default: 'text-[#E9EFE3]',
+    info: 'text-[#8CB8D8]',
+    warning: 'text-[#E9A34A]',
+    danger: 'text-[#F06464]',
+    success: 'text-[#68B99A]',
+  }[variant] || 'text-[#E9EFE3]';
 
   const renderIcon = () => {
     if (!icon) return null;
@@ -67,26 +50,36 @@ export const MetricCard: React.FC<MetricCardProps> = ({
       return icon;
     }
     const IconComponent = icon as React.ComponentType<{ className?: string }>;
-    return <IconComponent className="w-4 h-4" />;
+    return <IconComponent className="w-4 h-4 text-[#A0AA9F]" />;
   };
 
   return (
     <div
       onClick={onClick}
-      className={`rounded-xl p-4 border transition-all duration-150 backdrop-blur-sm ${colorMap[resolvedColor]} ${
-        onClick ? 'cursor-pointer hover:translate-y-[-1px] shadow-sm' : ''
+      className={`relative p-4 rounded-[4px] bg-[#191F1A] border transition-all duration-150 ${variantStyles} ${
+        onClick ? 'cursor-pointer hover:bg-[#222B23]' : ''
       } ${className}`}
     >
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-medium uppercase tracking-wider text-slate-400">{displayLabel}</span>
-        {icon && <div className={`p-1.5 rounded-lg bg-slate-900/80 border border-slate-800 ${textMap[resolvedColor]}`}>{renderIcon()}</div>}
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-[11px] font-sans font-medium uppercase tracking-wider text-[#A0AA9F]">
+          {displayLabel}
+        </span>
+        {icon && (
+          <div className="p-1 rounded-[2px] bg-[#263027] border border-[#394339]">
+            {renderIcon()}
+          </div>
+        )}
       </div>
 
-      <div className="mt-2 flex items-baseline gap-2">
-        <span className="text-2xl font-bold tracking-tight text-white font-mono">{value}</span>
+      <div className={`text-2xl font-mono font-bold tracking-tight tabular-nums ${variantValueColor}`}>
+        {value}
       </div>
 
-      {displaySubtext && <div className="mt-1 text-[11px] text-slate-400 font-mono">{displaySubtext}</div>}
+      {displaySubtext && (
+        <div className="mt-1 text-[11px] font-mono text-[#6C776B] truncate">
+          {displaySubtext}
+        </div>
+      )}
     </div>
   );
 };

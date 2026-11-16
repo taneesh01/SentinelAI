@@ -25,6 +25,10 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from backend.app.api.approvals import router as approvals_router
 from backend.app.api.audit import router as audit_router
 from backend.app.api.auth import router as auth_router
+from backend.app.api.ingest import (
+    investigations_evidence_router,
+    router as ingest_router,
+)
 from backend.app.api.investigations import router as investigations_router
 from backend.app.api.stats import router as stats_router
 from backend.app.api.users import router as users_router
@@ -128,6 +132,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         conn = create_audit_connection(db_path)
         try:
             init_registry_db(conn)
+            from backend.app.ingestion.evidence_store import ensure_evidence_table
+            ensure_evidence_table(conn)
         finally:
             conn.close()
 
@@ -145,6 +151,26 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             app_env=settings.app_env,
             initial_password=settings.initial_admin_password,
         )
+
+        # 5b. Ollama model warm-up (Phase 13.1 §1)
+        if getattr(settings, "ollama_warmup_on_startup", True) and settings.llm_provider == "ollama":
+            from backend.app.llm.client import warmup_ollama
+            import logging
+            lifespan_logger = logging.getLogger("sentinelai.lifespan")
+            warmed = await asyncio.to_thread(
+                warmup_ollama,
+                model=settings.ollama_model,
+                timeout=getattr(settings, "ollama_warmup_timeout_seconds", 120.0),
+                keep_alive=getattr(settings, "ollama_keep_alive", "30m"),
+            )
+            if warmed:
+                lifespan_logger.info("Startup model pre-warming completed for model '%s'", settings.ollama_model)
+            else:
+                lifespan_logger.warning(
+                    "Startup model pre-warming could not be completed for model '%s'. "
+                    "Application will start in DEGRADED mode.",
+                    settings.ollama_model,
+                )
 
         yield
 
@@ -204,6 +230,8 @@ def create_app() -> FastAPI:
     app_instance.include_router(auth_router)
     app_instance.include_router(users_router)
     app_instance.include_router(investigations_router)
+    app_instance.include_router(ingest_router)
+    app_instance.include_router(investigations_evidence_router)
     app_instance.include_router(approvals_router)
     app_instance.include_router(audit_router)
     app_instance.include_router(stats_router)
@@ -219,12 +247,15 @@ def create_app() -> FastAPI:
     def health() -> dict:
         """Preserved health route accessible without authentication (P11-I10, T11-RBAC1)."""
         cfg = get_settings()
+        from backend.app.llm.metrics import get_inference_metrics
+        metrics = get_inference_metrics()
         return {
             "status": "ok",
             "app_env": cfg.app_env,
             "llm_provider": cfg.llm_provider,
             "checkpointer_backend": cfg.checkpointer_backend,
             "phase": "11",
+            "llm_readiness": metrics.readiness.to_dict(),
         }
 
     return app_instance

@@ -26,8 +26,8 @@ _CREATE_REGISTRY_TABLE_SQL = """\
 CREATE TABLE IF NOT EXISTS investigation_registry (
     investigation_id TEXT PRIMARY KEY,
     event_type TEXT NOT NULL,
-    status TEXT NOT NULL CHECK(status IN ('pending_approval', 'completed', 'rejected', 'failed', 'indeterminate')),
-    risk_level TEXT CHECK(risk_level IS NULL OR risk_level IN ('low', 'medium', 'high', 'critical')),
+    status TEXT NOT NULL CHECK(status IN ('pending_approval', 'completed', 'rejected', 'failed', 'indeterminate', 'inconclusive')),
+    risk_level TEXT CHECK(risk_level IS NULL OR risk_level IN ('low', 'medium', 'high', 'critical', 'unassessed')),
     risk_score REAL CHECK(risk_score IS NULL OR (risk_score >= 0.0 AND risk_score <= 100.0)),
     plan_id TEXT,
     content_hash TEXT,
@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS investigation_registry (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     completed_at TEXT,
-    outcome_summary TEXT
+    outcome_summary TEXT,
+    is_test INTEGER NOT NULL DEFAULT 0 CHECK(is_test IN (0, 1))
 );
 """
 
@@ -45,12 +46,83 @@ CREATE INDEX IF NOT EXISTS idx_inv_reg_status ON investigation_registry(status);
 CREATE INDEX IF NOT EXISTS idx_inv_reg_risk_level ON investigation_registry(risk_level);
 CREATE INDEX IF NOT EXISTS idx_inv_reg_created_at ON investigation_registry(created_at);
 CREATE INDEX IF NOT EXISTS idx_inv_reg_status_created ON investigation_registry(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_inv_reg_is_test ON investigation_registry(is_test);
 """
+
+TEST_INVESTIGATION_PREFIXES: tuple[str, ...] = (
+    "test-",
+    "demo-",
+    "debug-",
+    "mock-",
+    "inv-mock-",
+    "inv-test-",
+    "inv-pg1-",
+    "inv-tu1-",
+    "inv-proc-demo-",
+    "inv-e2e-",
+    "inv-mem-",
+    "inv-pause-",
+    "inv-resume-",
+    "inv-secops-",
+    "inv-fresh-",
+    "inv-url-",
+    "inv-email-",
+    "inv-mixed-",
+    "inv-unclass-",
+    "inv-full-",
+    "inv-inv-",
+)
+
+EXPLICIT_TEST_INVESTIGATION_IDS: frozenset[str] = frozenset([
+    "inv-1",
+    "unknown",
+    "4222c5ac-45f7-4db5-99a8-9ca3204e1534",
+])
+
+
+def is_test_investigation_id(investigation_id: str) -> bool:
+    """Determine whether an investigation identifier originated from test fixtures,
+    startup seed scripts, or demo runs."""
+    inv_lower = investigation_id.lower().strip()
+    if inv_lower in EXPLICIT_TEST_INVESTIGATION_IDS:
+        return True
+    return any(inv_lower.startswith(prefix) for prefix in TEST_INVESTIGATION_PREFIXES)
 
 
 def ensure_registry_table(conn: sqlite3.Connection) -> None:
     """Ensure investigation_registry table and indexes exist without executing backfill."""
+    # Check if table already exists with outdated CHECK constraint
+    table_row = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='investigation_registry';"
+    ).fetchone()
+    if table_row and table_row[0] and ("inconclusive" not in table_row[0] or "unassessed" not in table_row[0]):
+        # Perform atomic table migration to update CHECK constraint
+        conn.execute("ALTER TABLE investigation_registry RENAME TO _investigation_registry_old;")
+        conn.execute(_CREATE_REGISTRY_TABLE_SQL)
+        old_cols = [r[1] for r in conn.execute("PRAGMA table_info(_investigation_registry_old);").fetchall()]
+        is_test_expr = "is_test" if "is_test" in old_cols else "0 AS is_test"
+        conn.execute(f"""
+            INSERT INTO investigation_registry (
+                investigation_id, event_type, status, risk_level, risk_score,
+                plan_id, content_hash, actions_summary, valid_until,
+                created_at, updated_at, completed_at, outcome_summary, is_test
+            )
+            SELECT
+                investigation_id, event_type, status, risk_level, risk_score,
+                plan_id, content_hash, actions_summary, valid_until,
+                created_at, updated_at, completed_at, outcome_summary, {is_test_expr}
+            FROM _investigation_registry_old;
+        """)
+        conn.execute("DROP TABLE _investigation_registry_old;")
+        conn.executescript(_CREATE_REGISTRY_INDEXES_SQL)
+        return
+
     conn.execute(_CREATE_REGISTRY_TABLE_SQL)
+    # Check if is_test column exists for existing tables created before migration
+    cur = conn.execute("PRAGMA table_info(investigation_registry);")
+    cols = [r[1] for r in cur.fetchall()]
+    if "is_test" not in cols:
+        conn.execute("ALTER TABLE investigation_registry ADD COLUMN is_test INTEGER NOT NULL DEFAULT 0;")
     conn.executescript(_CREATE_REGISTRY_INDEXES_SQL)
 
 
@@ -58,6 +130,13 @@ def init_registry_db(conn: sqlite3.Connection) -> None:
     """Initialize investigation_registry table, indexes, and sync with existing authoritative data."""
     ensure_registry_table(conn)
     sync_registry_from_authoritative_sources(conn)
+    # Re-classify existing known test and demonstration records
+    classify_cursor = conn.execute("SELECT investigation_id FROM investigation_registry WHERE is_test = 0;")
+    for row in classify_cursor.fetchall():
+        inv_id = row[0]
+        if is_test_investigation_id(inv_id):
+            conn.execute("UPDATE investigation_registry SET is_test = 1 WHERE investigation_id = ?;", (inv_id,))
+    conn.commit()
 
 
 def record_investigation_start(
@@ -72,19 +151,23 @@ def record_investigation_start(
     actions_summary: Sequence[dict[str, Any]] | None = None,
     valid_until: str | None = None,
     created_at: str | None = None,
+    is_test: bool | None = None,
+    outcome_summary: str | None = None,
+    completed_at: str | None = None,
 ) -> None:
     """Insert or update investigation in the registry."""
     ensure_registry_table(conn)
     now_str = created_at or datetime.now(timezone.utc).isoformat()
     actions_json = json.dumps(list(actions_summary)) if actions_summary is not None else "[]"
+    is_test_val = 1 if (is_test if is_test is not None else is_test_investigation_id(investigation_id)) else 0
 
     conn.execute(
         """
         INSERT INTO investigation_registry (
             investigation_id, event_type, status, risk_level, risk_score,
             plan_id, content_hash, actions_summary, valid_until,
-            created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            created_at, updated_at, completed_at, outcome_summary, is_test
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(investigation_id) DO UPDATE SET
             event_type = excluded.event_type,
             status = excluded.status,
@@ -94,7 +177,10 @@ def record_investigation_start(
             content_hash = excluded.content_hash,
             actions_summary = excluded.actions_summary,
             valid_until = excluded.valid_until,
-            updated_at = excluded.updated_at;
+            updated_at = excluded.updated_at,
+            completed_at = COALESCE(excluded.completed_at, investigation_registry.completed_at),
+            outcome_summary = COALESCE(excluded.outcome_summary, investigation_registry.outcome_summary),
+            is_test = excluded.is_test;
         """,
         (
             investigation_id,
@@ -108,6 +194,9 @@ def record_investigation_start(
             valid_until,
             now_str,
             now_str,
+            completed_at,
+            outcome_summary,
+            is_test_val,
         ),
     )
 
@@ -145,10 +234,18 @@ def query_investigations(
     risk_level: str | None = None,
     created_after: str | None = None,
     created_before: str | None = None,
+    is_test: bool | None = None,
+    include_test: bool = True,
 ) -> tuple[int, list[InvestigationSummary]]:
     """Query paginated investigation summaries with optional filtering and deterministic ordering."""
     conditions: list[str] = []
     params: list[Any] = []
+
+    if is_test is not None:
+        conditions.append("r.is_test = ?")
+        params.append(1 if is_test else 0)
+    elif not include_test:
+        conditions.append("r.is_test = 0")
 
     if status is not None:
         conditions.append("LOWER(r.status) = LOWER(?)")
@@ -193,6 +290,7 @@ def query_investigations(
             r.updated_at,
             r.completed_at,
             r.outcome_summary,
+            COALESCE(r.is_test, 0) AS is_test,
             CASE
                 WHEN r.status = 'pending_approval' AND (
                     a.status IS NULL OR a.status NOT IN (
@@ -227,6 +325,7 @@ def query_investigations(
                 updated_at=d["updated_at"],
                 completed_at=d["completed_at"],
                 outcome_summary=d["outcome_summary"],
+                is_test=bool(d.get("is_test", 0)),
             )
         )
 
@@ -282,10 +381,28 @@ def query_pending_approvals(
     return total, items
 
 
-def query_summary_stats(conn: sqlite3.Connection) -> SummaryStatsResponse:
+def query_summary_stats(
+    conn: sqlite3.Connection,
+    is_test: bool | None = None,
+    include_test: bool = True,
+) -> SummaryStatsResponse:
     """Compute aggregate operational statistics from persistent authoritative registry data."""
-    total_sql = "SELECT COUNT(*) FROM investigation_registry;"
-    total = conn.execute(total_sql).fetchone()[0]
+    ensure_registry_table(conn)
+
+    # Count total test/demo investigations in registry
+    test_count_row = conn.execute("SELECT COUNT(*) FROM investigation_registry WHERE is_test = 1;").fetchone()
+    total_test_investigations = test_count_row[0] if test_count_row else 0
+
+    where_filter = ""
+    params: list[Any] = []
+    if is_test is not None:
+        where_filter = "WHERE is_test = ?"
+        params.append(1 if is_test else 0)
+    elif not include_test:
+        where_filter = "WHERE is_test = 0"
+
+    total_sql = f"SELECT COUNT(*) FROM investigation_registry {where_filter};"
+    total = conn.execute(total_sql, params).fetchone()[0]
 
     by_status: dict[str, int] = {
         "pending_approval": 0,
@@ -293,13 +410,15 @@ def query_summary_stats(conn: sqlite3.Connection) -> SummaryStatsResponse:
         "rejected": 0,
         "failed": 0,
         "indeterminate": 0,
+        "inconclusive": 0,
     }
-    status_sql = """
+    status_sql = f"""
         SELECT status, COUNT(*)
         FROM investigation_registry
+        {where_filter}
         GROUP BY status;
     """
-    status_cursor = conn.execute(status_sql)
+    status_cursor = conn.execute(status_sql, params)
     for row in status_cursor.fetchall():
         st = row[0]
         cnt = row[1]
@@ -311,9 +430,11 @@ def query_summary_stats(conn: sqlite3.Connection) -> SummaryStatsResponse:
         "high": 0,
         "medium": 0,
         "low": 0,
+        "unassessed": 0,
         "unassigned": 0,
     }
-    risk_cursor = conn.execute("SELECT risk_level, COUNT(*) FROM investigation_registry GROUP BY risk_level;")
+    risk_sql = f"SELECT risk_level, COUNT(*) FROM investigation_registry {where_filter} GROUP BY risk_level;"
+    risk_cursor = conn.execute(risk_sql, params)
     for row in risk_cursor.fetchall():
         rl = row[0]
         cnt = row[1]
@@ -324,16 +445,17 @@ def query_summary_stats(conn: sqlite3.Connection) -> SummaryStatsResponse:
         else:
             by_risk_level[rl] = cnt
 
-    pending_sql = """
+    pending_where = "WHERE r.status = 'pending_approval' AND (a.status IS NULL OR a.status NOT IN ('CLAIMED', 'RESUMED', 'COMPLETED', 'REJECTED', 'FAILED', 'INDETERMINATE', 'INTERRUPTED_CHECKPOINT_LOST'))"
+    if is_test is not None:
+        pending_where += f" AND r.is_test = {1 if is_test else 0}"
+    elif not include_test:
+        pending_where += " AND r.is_test = 0"
+
+    pending_sql = f"""
         SELECT COUNT(*)
         FROM investigation_registry r
         LEFT JOIN investigation_approvals a ON r.investigation_id = a.investigation_id
-        WHERE r.status = 'pending_approval'
-          AND (
-              a.status IS NULL OR a.status NOT IN (
-                  'CLAIMED', 'RESUMED', 'COMPLETED', 'REJECTED', 'FAILED', 'INDETERMINATE', 'INTERRUPTED_CHECKPOINT_LOST'
-              )
-          );
+        {pending_where};
     """
     pending_count = conn.execute(pending_sql).fetchone()[0]
 
@@ -342,6 +464,7 @@ def query_summary_stats(conn: sqlite3.Connection) -> SummaryStatsResponse:
         pending_approvals=pending_count,
         by_status=by_status,
         by_risk_level=by_risk_level,
+        total_test_investigations=total_test_investigations,
     )
 
 
@@ -491,14 +614,18 @@ def sync_registry_from_authoritative_sources(conn: sqlite3.Connection) -> int:
             r_payload = json.loads(risk_row[0]) if isinstance(risk_row[0], str) else risk_row[0]
             risk_score = r_payload.get("risk_score")
             risk_level = r_payload.get("risk_level")
+            if risk_level == "unassessed":
+                status = "inconclusive"
+                outcome_summary = "INCONCLUSIVE: Specialist analysis failed or timed out; risk unassessed"
 
+        is_test_val = 1 if is_test_investigation_id(inv_id) else 0
         conn.execute(
             """
             INSERT OR IGNORE INTO investigation_registry (
                 investigation_id, event_type, status, risk_level, risk_score,
                 plan_id, content_hash, actions_summary, valid_until,
-                created_at, updated_at, completed_at, outcome_summary
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                created_at, updated_at, completed_at, outcome_summary, is_test
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
             """,
             (
                 inv_id,
@@ -514,6 +641,7 @@ def sync_registry_from_authoritative_sources(conn: sqlite3.Connection) -> int:
                 completed_at or created_at,
                 completed_at,
                 outcome_summary,
+                is_test_val,
             ),
         )
         count += 1

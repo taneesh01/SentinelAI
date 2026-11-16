@@ -17,6 +17,7 @@ InvestigationStatus = Literal[
     "rejected",
     "failed",
     "indeterminate",
+    "inconclusive",
 ]
 
 InvestigationRiskLevel = Literal[
@@ -24,6 +25,7 @@ InvestigationRiskLevel = Literal[
     "medium",
     "high",
     "critical",
+    "unassessed",
 ]
 
 
@@ -55,6 +57,9 @@ class InvestigationSummary(BaseModel):
     )
     outcome_summary: str | None = Field(
         default=None, description="Summary of execution outcome or termination cause"
+    )
+    is_test: bool = Field(
+        default=False, description="True if investigation is a test or demonstration fixture"
     )
 
 
@@ -109,4 +114,7 @@ class SummaryStatsResponse(BaseModel):
     )
     by_risk_level: dict[str, int] = Field(
         description="Counts grouped by risk level (critical, high, medium, low, unassigned)"
+    )
+    total_test_investigations: int = Field(
+        default=0, ge=0, description="Total count of test/demo investigations"
     )

@@ -52,6 +52,7 @@ class InvestigationTriggerRequest(BaseModel):
     event_type: str = Field(min_length=1, max_length=64)
     raw_payload: dict[str, Any] = Field(default_factory=dict)
     investigation_id: str | None = Field(default=None, max_length=64)
+    is_test: bool = Field(default=False, description="Flag indicating test or demonstration investigation")
 
 
 def _validate_raw_payload_size(raw_payload: dict[str, Any]) -> None:
@@ -111,6 +112,7 @@ def _record_investigation_in_registry(
     event_type: str,
     is_pending: bool,
     values: dict[str, Any],
+    is_test: bool | None = None,
 ) -> None:
     """Persist investigation projection in the durable investigation_registry table."""
     settings = get_settings()
@@ -177,17 +179,58 @@ def _record_investigation_in_registry(
                 risk_level = getattr(risk_assessment, "risk_level", None)
                 risk_score = getattr(risk_assessment, "risk_score", None)
 
+        findings = values.get("findings", [])
+        fallback_reasons: list[str] = []
+        if findings:
+            for f in findings:
+                details = getattr(f, "details", {}) if hasattr(f, "details") else f.get("details", {})
+                if "fallback_type" in details:
+                    reason = details.get("fallback_reason") or details.get("fallback_type")
+                    spec = getattr(f, "specialist", None) or f.get("specialist", "specialist")
+                    fallback_reasons.append(f"{spec}: {reason}")
+
+        is_inconclusive = False
+        if risk_level == "unassessed":
+            is_inconclusive = True
+        elif risk_assessment and getattr(risk_assessment, "risk_level", None) == "unassessed":
+            is_inconclusive = True
+        elif values.get("status") == "inconclusive":
+            is_inconclusive = True
+        elif findings and len(fallback_reasons) == len(findings):
+            is_inconclusive = True
+
+        outcome_summary = None
+        completed_at = None
+        now_iso = datetime.now(timezone.utc).isoformat()
+
+        if is_pending:
+            inv_status = "pending_approval"
+        elif is_inconclusive:
+            inv_status = "inconclusive"
+            completed_at = now_iso
+            if fallback_reasons:
+                outcome_summary = f"INCONCLUSIVE: {'; '.join(fallback_reasons)}"
+            else:
+                outcome_summary = "INCONCLUSIVE: Specialist analysis timed out or failed; risk unassessed"
+        else:
+            inv_status = "completed"
+            completed_at = now_iso
+            outcome_summary = "COMPLETED: Autonomous analysis validated"
+
         record_investigation_start(
             conn=conn,
             investigation_id=inv_id,
             event_type=event_type,
-            status="pending_approval" if is_pending else "completed",
+            status=inv_status,
             risk_level=risk_level,
             risk_score=float(risk_score) if risk_score is not None else None,
             plan_id=plan_id,
             content_hash=content_hash,
             actions_summary=actions_summary,
             valid_until=valid_until,
+            is_test=is_test,
+            outcome_summary=outcome_summary,
+            completed_at=completed_at,
         )
         conn.commit()
     finally:
@@ -249,9 +292,30 @@ async def _handle_investigation_trigger(
             raise
 
         is_pending = result["next"] == ("approval_gate",)
+        findings = result["values"].get("findings", [])
+        risk_assessment = result["values"].get("risk_assessment")
+        risk_level = getattr(risk_assessment, "risk_level", None)
+        if isinstance(risk_assessment, dict):
+            risk_level = risk_assessment.get("risk_level")
+
+        is_inconclusive = False
+        if risk_level == "unassessed":
+            is_inconclusive = True
+        elif result["values"].get("status") == "inconclusive":
+            is_inconclusive = True
+        elif findings and all("fallback_type" in (getattr(f, "details", {}) if hasattr(f, "details") else f.get("details", {})) for f in findings):
+            is_inconclusive = True
+
+        if is_pending:
+            inv_status = "pending_approval"
+        elif is_inconclusive:
+            inv_status = "inconclusive"
+        else:
+            inv_status = "completed"
+
         response_data = {
             "investigation_id": inv_id,
-            "status": "pending_approval" if is_pending else "completed",
+            "status": inv_status,
             "next": list(result["next"]),
             "next_nodes": list(result["next"]),
             "values": {
@@ -260,7 +324,13 @@ async def _handle_investigation_trigger(
         }
 
         # Authoritative registry recording
-        _record_investigation_in_registry(inv_id, payload.event_type, is_pending, result["values"])
+        _record_investigation_in_registry(
+            inv_id,
+            payload.event_type,
+            is_pending,
+            result["values"],
+            is_test=payload.is_test,
+        )
 
         return response_data
     finally:
@@ -295,10 +365,12 @@ async def list_investigations(
     severity: str | None = Query(default=None, description="Alias for risk_level"),
     created_after: str | None = Query(default=None, description="Filter investigations created on or after ISO datetime"),
     created_before: str | None = Query(default=None, description="Filter investigations created on or before ISO datetime"),
+    is_test: bool | None = Query(default=None, description="Filter specifically by test data status (true=test/demo, false=operational)"),
+    include_test: bool = Query(default=True, description="Whether to include test investigations when is_test is not explicitly set"),
     current_user: UserRecord = Depends(require_permission(Permission.INVESTIGATIONS_READ)),
 ) -> PaginatedInvestigationsResponse:
     """Query paginated list of investigations with optional filters and deterministic ordering."""
-    valid_statuses = {"pending_approval", "completed", "rejected", "failed", "indeterminate"}
+    valid_statuses = {"pending_approval", "completed", "rejected", "failed", "indeterminate", "inconclusive"}
     if status is not None and status.lower() not in valid_statuses:
         raise HTTPException(
             status_code=http_status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -306,7 +378,7 @@ async def list_investigations(
         )
 
     target_risk = risk_level or severity
-    valid_risks = {"low", "medium", "high", "critical"}
+    valid_risks = {"low", "medium", "high", "critical", "unassessed"}
     if target_risk is not None and target_risk.lower() not in valid_risks:
         raise HTTPException(
             status_code=http_status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -347,6 +419,8 @@ async def list_investigations(
             risk_level=target_risk.lower() if target_risk else None,
             created_after=after_iso,
             created_before=before_iso,
+            is_test=is_test,
+            include_test=include_test,
         )
         return PaginatedInvestigationsResponse(
             total=total,
@@ -381,17 +455,20 @@ async def get_investigation(
     db_path = settings.audit_db_path or DEFAULT_AUDIT_DB_PATH
     conn = create_audit_connection(db_path)
     reg_status = None
+    reg_outcome = None
     try:
-        cur = conn.execute("SELECT status FROM investigation_registry WHERE investigation_id = ?;", (investigation_id,))
+        cur = conn.execute("SELECT status, outcome_summary FROM investigation_registry WHERE investigation_id = ?;", (investigation_id,))
         row = cur.fetchone()
         if row:
             reg_status = row[0]
+            reg_outcome = row[1]
     finally:
         conn.close()
 
     return {
         "investigation_id": investigation_id,
         "status": reg_status or ("pending_approval" if is_pending else "completed"),
+        "outcome_summary": reg_outcome,
         "next": list(snapshot.next),
         "next_nodes": list(snapshot.next),
         "values": {
