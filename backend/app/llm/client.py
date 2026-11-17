@@ -16,6 +16,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from backend.app.core.config import get_settings
+from backend.app.llm.circuit_breaker import get_circuit_breaker
 from backend.app.llm.metrics import get_inference_metrics
 from backend.app.llm.queue import acquire_inference_slot
 
@@ -26,6 +27,7 @@ def call_ollama_chat(
     messages: list[dict[str, Any]],
     tools: list[dict[str, Any]] | None = None,
     format_json: bool = False,
+    format_schema: dict[str, Any] | None = None,
     timeout: float = 120.0,
     num_predict: int = 512,
     options: dict[str, Any] | None = None,
@@ -40,6 +42,8 @@ def call_ollama_chat(
         messages: List of message dictionaries with 'role' and 'content'.
         tools: Optional list of Ollama tool definitions.
         format_json: If True, sets "format": "json" in the request payload.
+        format_schema: Optional JSON Schema dictionary for Ollama grammar-constrained
+            structured output. Takes precedence over format_json when provided.
         timeout: Socket timeout in seconds.
         num_predict: Maximum tokens to generate (default: 512).
         options: Optional dictionary of Ollama options (e.g. temperature, num_ctx).
@@ -78,16 +82,24 @@ def call_ollama_chat(
     }
     if tools:
         payload["tools"] = tools
-    if format_json:
+    if format_schema is not None:
+        payload["format"] = format_schema
+    elif format_json:
         payload["format"] = "json"
 
     body = json.dumps(payload).encode("utf-8")
     metrics_collector = get_inference_metrics()
+    circuit_breaker = get_circuit_breaker()
+
+    # Phase 14.3.4: Circuit breaker check BEFORE acquiring InferenceGate
+    circuit_breaker.before_request()
 
     # Phase 13.1 §2: Controlled inference gate prevents slot contention
     with acquire_inference_slot(caller=caller, timeout=timeout) as queue_wait_ms:
         start_time = time.monotonic()
-        conn = http.client.HTTPConnection(host, port, timeout=timeout)
+        # Phase 14.3.3: Queue waiting consumes deadline
+        socket_timeout = max(0.1, timeout - (queue_wait_ms / 1000.0))
+        conn = http.client.HTTPConnection(host, port, timeout=socket_timeout)
         try:
             conn.request(
                 "POST",
@@ -102,6 +114,8 @@ def call_ollama_chat(
 
             if resp.status != 200:
                 err = RuntimeError(f"Ollama API error (HTTP {resp.status}): {raw[:500]}")
+                if resp.status >= 500:
+                    circuit_breaker.record_connection_failure(err)
                 metrics_collector.record_failure(
                     provider="ollama",
                     model=settings.ollama_model,
@@ -152,8 +166,33 @@ def call_ollama_chat(
                 queue_wait_ms=queue_wait_ms,
             )
 
+            # Phase 14.3.4: Record success in circuit breaker
+            circuit_breaker.record_success()
+
+            try:
+                from backend.app.observability.metrics import (
+                    INFERENCE_DURATION_SECONDS,
+                    INFERENCE_QUEUE_WAIT_SECONDS,
+                    INFERENCE_REQUESTS_TOTAL,
+                )
+                c_low = caller.lower()
+                spec = (
+                    "phishing" if "phish" in c_low
+                    else ("malware" if "malware" in c_low
+                    else ("network" if "network" in c_low
+                    else ("supervisor" if "supervisor" in c_low
+                    else ("response_planner" if "planner" in c_low else "unknown"))))
+                )
+                INFERENCE_REQUESTS_TOTAL.inc(labels={"specialist": spec, "outcome": "success"})
+                INFERENCE_DURATION_SECONDS.observe(elapsed_s, labels={"specialist": spec})
+                INFERENCE_QUEUE_WAIT_SECONDS.observe(queue_wait_ms / 1000.0)
+            except Exception:
+                pass
+
             return data
         except (socket.timeout, TimeoutError) as exc:
+            # Phase 14.3.4: Record timeout in circuit breaker
+            circuit_breaker.record_timeout()
             elapsed_s = time.monotonic() - start_time
             elapsed_ms = elapsed_s * 1000.0
             logger.warning(
@@ -174,8 +213,27 @@ def call_ollama_chat(
                 queue_wait_ms=queue_wait_ms,
                 error=timeout_err,
             )
+            try:
+                from backend.app.observability.metrics import (
+                    INFERENCE_REQUESTS_TOTAL,
+                    INFERENCE_TIMEOUTS_TOTAL,
+                )
+                c_low = caller.lower()
+                spec = (
+                    "phishing" if "phish" in c_low
+                    else ("malware" if "malware" in c_low
+                    else ("network" if "network" in c_low
+                    else ("supervisor" if "supervisor" in c_low
+                    else ("response_planner" if "planner" in c_low else "unknown"))))
+                )
+                INFERENCE_REQUESTS_TOTAL.inc(labels={"specialist": spec, "outcome": "failure"})
+                INFERENCE_TIMEOUTS_TOTAL.inc(labels={"specialist": spec})
+            except Exception:
+                pass
             raise timeout_err from exc
         except (ConnectionRefusedError, OSError) as exc:
+            # Phase 14.3.4: Record connection failure in circuit breaker
+            circuit_breaker.record_connection_failure(exc)
             elapsed_ms = (time.monotonic() - start_time) * 1000.0
             metrics_collector.record_failure(
                 provider="ollama",
@@ -185,6 +243,19 @@ def call_ollama_chat(
                 queue_wait_ms=queue_wait_ms,
                 error=exc,
             )
+            try:
+                from backend.app.observability.metrics import INFERENCE_REQUESTS_TOTAL
+                c_low = caller.lower()
+                spec = (
+                    "phishing" if "phish" in c_low
+                    else ("malware" if "malware" in c_low
+                    else ("network" if "network" in c_low
+                    else ("supervisor" if "supervisor" in c_low
+                    else ("response_planner" if "planner" in c_low else "unknown"))))
+                )
+                INFERENCE_REQUESTS_TOTAL.inc(labels={"specialist": spec, "outcome": "failure"})
+            except Exception:
+                pass
             raise
         finally:
             conn.close()

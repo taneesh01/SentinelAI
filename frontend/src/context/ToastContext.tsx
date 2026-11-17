@@ -62,24 +62,24 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       >
         {toasts.map((t) => {
           const iconMap = {
-            success: <CheckCircle2 className="w-4 h-4 text-[#68B99A] shrink-0 mt-0.5" />,
-            error: <AlertCircle className="w-4 h-4 text-[#F06464] shrink-0 mt-0.5" />,
-            warning: <AlertTriangle className="w-4 h-4 text-[#E9A34A] shrink-0 mt-0.5" />,
-            info: <Info className="w-4 h-4 text-[#8CB8D8] shrink-0 mt-0.5" />,
+            success: <CheckCircle2 className="w-4 h-4 text-[#E2E8F0] shrink-0 mt-0.5" />,
+            error: <AlertCircle className="w-4 h-4 text-[#F16B7A] shrink-0 mt-0.5" />,
+            warning: <AlertTriangle className="w-4 h-4 text-[#D8CF84] shrink-0 mt-0.5" />,
+            info: <Info className="w-4 h-4 text-[#94A3B8] shrink-0 mt-0.5" />,
           };
 
           const borderMap = {
-            success: 'border-[#68B99A]/40 bg-[#191F1A]',
-            error: 'border-[#F06464]/40 bg-[#191F1A]',
-            warning: 'border-[#E9A34A]/40 bg-[#191F1A]',
-            info: 'border-[#8CB8D8]/40 bg-[#191F1A]',
+            success: 'border-[#E2E8F0]/40 bg-[#181A1E]',
+            error: 'border-[#F16B7A]/40 bg-[#181A1E]',
+            warning: 'border-[#D8CF84]/40 bg-[#181A1E]',
+            info: 'border-[#94A3B8]/40 bg-[#181A1E]',
           };
 
           const leftIndicator = {
-            success: 'bg-[#68B99A]',
-            error: 'bg-[#F06464]',
-            warning: 'bg-[#E9A34A]',
-            info: 'bg-[#8CB8D8]',
+            success: 'bg-[#E2E8F0]',
+            error: 'bg-[#F16B7A]',
+            warning: 'bg-[#D8CF84]',
+            info: 'bg-[#94A3B8]',
           };
 
           return (
@@ -94,14 +94,14 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 {iconMap[t.type]}
               </div>
               <div className="flex-1 min-w-0">
-                <h5 className="text-xs font-semibold text-[#E9EFE3] font-sans tracking-tight">{t.title}</h5>
+                <h5 className="text-xs font-semibold text-[#F3F4F6] font-sans tracking-tight">{t.title}</h5>
                 {t.description && (
-                  <p className="text-[11px] text-[#A0AA9F] font-mono mt-0.5 break-all leading-tight">{t.description}</p>
+                  <p className="text-[11px] text-[#9CA3AF] font-mono mt-0.5 break-all leading-tight">{t.description}</p>
                 )}
               </div>
               <button
                 onClick={() => removeToast(t.id)}
-                className="p-1 rounded-[2px] text-[#A0AA9F] hover:text-[#E9EFE3] hover:bg-[#263027] transition-colors"
+                className="p-1 rounded-[2px] text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-[#282C34] transition-colors"
                 aria-label="Close notification"
               >
                 <X className="w-3.5 h-3.5" />

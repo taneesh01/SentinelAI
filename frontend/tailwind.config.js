@@ -9,25 +9,34 @@ export default {
     extend: {
       colors: {
         tac: {
-          bg: '#111512',             // Tactical Canvas
-          surface: '#191F1A',        // Primary surface / panels
-          elevated: '#263027',       // Elevated surface / dialogs / active items
-          hover: '#222B23',          // Row / button hover state
-          border: '#394339',         // Crisp structural 1px border
-          borderSubtle: '#252D26',   // Low-contrast internal partition
-          borderActive: '#546354',   // Active / focused border
-          primary: '#E9EFE3',        // High-contrast linen off-white
-          secondary: '#A0AA9F',      // Sage gray secondary text
-          muted: '#6C776B',          // Subtle text / metadata
-          accent: '#C4E36C',         // Acid lime (deliberate brand accent)
-          accentHover: '#D4EE85',    // Acid lime hover
-          accentSecondary: '#83B49D',// Sage teal secondary accent
-          critical: '#F06464',       // Crimson coral
-          high: '#E9A34A',           // Warm amber
-          medium: '#E5D36D',         // Ochre yellow
-          low: '#83B49D',            // Sage teal
-          success: '#68B99A',        // Emerald sage
-          info: '#8CB8D8',           // Slate blue
+          bg: '#121315',             // Tactical Canvas
+          surface: '#181A1E',        // Primary surface / panels
+          elevated: '#282C34',       // Elevated surface / dialogs / active items
+          hover: '#202328',          // Row / button hover state
+          border: '#383D47',         // Crisp structural 1px border
+          borderSubtle: '#282C34',   // Low-contrast internal partition
+          borderActive: '#94A3B8',   // Active / focused border
+          primary: '#F3F4F6',        // High-contrast linen off-white
+          secondary: '#9CA3AF',      // Sage gray secondary text
+          muted: '#717684',          // Subtle text / metadata
+          accent: '#E11D48',         // Precision Crimson tactical accent
+          accentHover: '#F43F5E',    // Carmine hover
+          accentSecondary: '#94A3B8',// Cool Steel / Titanium secondary accent
+          critical: '#F16B7A',       // Rose Crimson
+          high: '#B88AE2',           // Amethyst Violet
+          medium: '#D8CF84',         // Soft Pale Yellow
+          low: '#B0A2C7',            // Dusty Lavender
+          unassessed: '#A0A0AA',     // Neutral Silver Grey
+          success: '#E2E8F0',        // Neutral Silver Verified
+          info: '#CBD5E1',           // Silver Slate
+          // Lifecycle Status Indicators
+          statusPending: '#D8CF84',      // Soft Pale Yellow
+          statusActive: '#B88AE2',       // Amethyst Violet
+          statusCompleted: '#E2E8F0',    // Neutral Silver Verified
+          statusRejected: '#F16B7A',     // Rose Crimson
+          statusBlocked: '#B0A2C7',      // Dusty Lavender
+          statusSkipped: '#A0A0AA',      // Neutral Grey
+          statusInconclusive: '#A0A0AA', // Neutral Silver Grey Warning
         }
       },
       fontFamily: {

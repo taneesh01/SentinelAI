@@ -370,8 +370,14 @@ class AuditStore:
             )
             conn.commit()
             return event
-        except Exception:
+        except Exception as e:
             conn.rollback()
+            if isinstance(e, sqlite3.OperationalError) and ("busy" in str(e).lower() or "locked" in str(e).lower()):
+                try:
+                    from backend.app.observability.metrics import SQLITE_BUSY_ERRORS_TOTAL
+                    SQLITE_BUSY_ERRORS_TOTAL.inc(labels={"operation": "write"})
+                except Exception:
+                    pass
             raise
         finally:
             conn.close()
@@ -453,6 +459,13 @@ class AuditStore:
                 violations.append(
                     f"Tail truncation detected by head hash: expected '{expected_head_hash}', found '{head_hash}'"
                 )
+
+            if violations:
+                try:
+                    from backend.app.observability.metrics import AUDIT_CHAIN_VERIFICATION_FAILURES_TOTAL
+                    AUDIT_CHAIN_VERIFICATION_FAILURES_TOTAL.inc(len(violations))
+                except Exception:
+                    pass
 
             return ChainVerificationResult(
                 verified=(len(violations) == 0),

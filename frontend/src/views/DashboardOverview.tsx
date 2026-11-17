@@ -80,8 +80,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
 
   if (loading && !stats) {
     return (
-      <div className="flex flex-col items-center justify-center py-24 text-[#A0AA9F]">
-        <RefreshCw className="w-6 h-6 animate-spin text-[#C4E36C] mb-3" />
+      <div className="flex flex-col items-center justify-center py-24 text-[#9CA3AF]">
+        <RefreshCw className="w-6 h-6 animate-spin text-[#E11D48] mb-3" />
         <p className="text-xs font-mono">Synchronizing SentinelAI SOC Telemetry...</p>
       </div>
     );
@@ -94,13 +94,13 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   return (
     <div className="space-y-5">
       {/* Top SOC Status & Fast Action Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#394339]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#383D47]">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-lg font-bold tracking-tight text-[#E9EFE3] font-sans">
+            <h1 className="text-lg font-bold tracking-tight text-[#F3F4F6] font-sans">
               SOC Command Centre
             </h1>
-            <span className="text-[11px] font-mono text-[#A0AA9F]">
+            <span className="text-[11px] font-mono text-[#9CA3AF]">
               // Autonomous Telemetry & Policy Matrix
             </span>
           </div>
@@ -108,13 +108,13 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Workspace Mode Filter */}
-          <div className="flex items-center rounded-[3px] bg-[#111512] border border-[#394339] p-0.5 text-xs font-mono">
+          <div className="flex items-center rounded-[3px] bg-[#121315] border border-[#383D47] p-0.5 text-xs font-mono">
             <button
               onClick={() => setWorkspaceMode('live')}
               className={`px-2.5 py-1 rounded-[2px] transition-colors ${
                 workspaceMode === 'live'
-                  ? 'bg-[#263027] text-[#C4E36C] font-semibold border border-[#C4E36C]/40'
-                  : 'text-[#A0AA9F] hover:text-[#E9EFE3]'
+                  ? 'bg-[#282C34] text-[#E11D48] font-semibold border border-[#E11D48]/40'
+                  : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
               }`}
             >
               Live Operations
@@ -123,8 +123,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
               onClick={() => setWorkspaceMode('test')}
               className={`px-2.5 py-1 rounded-[2px] transition-colors ${
                 workspaceMode === 'test'
-                  ? 'bg-[#263027] text-[#E9A34A] font-semibold border border-[#E9A34A]/40'
-                  : 'text-[#A0AA9F] hover:text-[#E9EFE3]'
+                  ? 'bg-[#282C34] text-[#E11D48] font-semibold border border-[#E11D48]/40'
+                  : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
               }`}
             >
               Test & Simulation
@@ -133,8 +133,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
               onClick={() => setWorkspaceMode('all')}
               className={`px-2.5 py-1 rounded-[2px] transition-colors ${
                 workspaceMode === 'all'
-                  ? 'bg-[#263027] text-[#E9EFE3] font-semibold border border-[#394339]'
-                  : 'text-[#A0AA9F] hover:text-[#E9EFE3]'
+                  ? 'bg-[#282C34] text-[#F3F4F6] font-semibold border border-[#383D47]'
+                  : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
               }`}
             >
               All Data
@@ -144,15 +144,15 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
           <button
             onClick={() => loadData(true)}
             disabled={refreshing}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[3px] bg-[#263027] border border-[#394339] text-[#A0AA9F] hover:text-[#E9EFE3] hover:bg-[#222B23] text-xs font-mono transition-colors"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[3px] bg-[#282C34] border border-[#383D47] text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-[#202328] text-xs font-mono transition-colors"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-[#C4E36C]' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-[#E11D48]' : ''}`} />
             <span>Sync</span>
           </button>
 
           <button
             onClick={onOpenTrigger}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-[#C4E36C] hover:bg-[#D4EE85] text-[#111512] font-semibold text-xs font-sans transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-[#E11D48] hover:bg-[#F43F5E] text-white font-semibold text-xs font-sans transition-colors"
           >
             <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
             <span>Ingest Event</span>
@@ -161,27 +161,27 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
       </div>
 
       {error && (
-        <div className="p-3 rounded-[3px] bg-[#F06464]/10 border border-[#F06464]/40 text-[#F06464] text-xs font-mono flex items-center justify-between">
+        <div className="p-3 rounded-[3px] bg-[#F16B7A]/10 border border-[#F16B7A]/40 text-[#F16B7A] text-xs font-mono flex items-center justify-between">
           <span>{error}</span>
-          <button onClick={() => loadData(true)} className="underline hover:text-[#E9EFE3]">Retry</button>
+          <button onClick={() => loadData(true)} className="underline hover:text-[#F3F4F6]">Retry</button>
         </div>
       )}
 
       {/* 1. OPERATIONAL TELEMETRY RIBBON (High-density unified strip, NOT 6 separate floating cards) */}
-      <div className="grid grid-cols-2 md:grid-cols-5 rounded-[4px] bg-[#191F1A] border border-[#394339] divide-y md:divide-y-0 md:divide-x divide-[#394339] overflow-hidden">
+      <div className="grid grid-cols-2 md:grid-cols-5 rounded-[4px] bg-[#181A1E] border border-[#383D47] divide-y md:divide-y-0 md:divide-x divide-[#383D47] overflow-hidden">
         {/* Metric 1: Total Investigations */}
         <div
           onClick={() => onNavigateTab('pipeline')}
-          className="p-3.5 hover:bg-[#222B23] cursor-pointer transition-colors"
+          className="p-3.5 hover:bg-[#202328] cursor-pointer transition-colors"
         >
-          <span className="block text-[10px] font-mono font-medium text-[#A0AA9F] uppercase">
+          <span className="block text-[10px] font-mono font-medium text-[#9CA3AF] uppercase">
             Total Investigations
           </span>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-mono font-bold text-[#E9EFE3] tabular-nums">
+            <span className="text-2xl font-mono font-bold text-[#F3F4F6] tabular-nums">
               {stats?.total_investigations || 0}
             </span>
-            <span className="text-[11px] font-mono text-[#A0AA9F]">
+            <span className="text-[11px] font-mono text-[#9CA3AF]">
               {workspaceMode === 'live'
                 ? 'operational'
                 : workspaceMode === 'test'
@@ -194,23 +194,23 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         {/* Metric 2: Threat Posture */}
         <div
           onClick={() => onNavigateTab('pipeline')}
-          className="p-3.5 hover:bg-[#222B23] cursor-pointer transition-colors"
+          className="p-3.5 hover:bg-[#202328] cursor-pointer transition-colors"
         >
-          <span className="block text-[10px] font-mono font-medium text-[#A0AA9F] uppercase">
+          <span className="block text-[10px] font-mono font-medium text-[#9CA3AF] uppercase">
             Threat Elevation
           </span>
           <div className="mt-1 flex items-baseline gap-2">
             <span
               className={`text-2xl font-mono font-bold tabular-nums ${
-                criticalHighTotal > 0 ? 'text-[#F06464]' : 'text-[#E9EFE3]'
+                criticalHighTotal > 0 ? 'text-[#F16B7A]' : 'text-[#F3F4F6]'
               }`}
             >
               {criticalHighTotal}
             </span>
-            <span className="text-[11px] font-mono text-[#A0AA9F]">
+            <span className="text-[11px] font-mono text-[#9CA3AF]">
               {criticalCount} crit / {highCount} high
               {(stats?.by_risk_level?.unassessed || 0) > 0 && (
-                <span className="text-[#E9A34A] ml-1">/ {stats?.by_risk_level?.unassessed} unassessed</span>
+                <span className="text-[#A0A0AA] ml-1">/ {stats?.by_risk_level?.unassessed} unassessed</span>
               )}
             </span>
           </div>
@@ -220,25 +220,25 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         <div
           onClick={() => onNavigateTab('approvals')}
           className={`p-3.5 cursor-pointer transition-colors ${
-            pendingApprovals.length > 0 ? 'bg-[#E9A34A]/10 hover:bg-[#E9A34A]/15' : 'hover:bg-[#222B23]'
+            pendingApprovals.length > 0 ? 'bg-[#D8CF84]/10 hover:bg-[#D8CF84]/15' : 'hover:bg-[#202328]'
           }`}
         >
-          <span className="block text-[10px] font-mono font-medium uppercase text-[#A0AA9F]">
+          <span className="block text-[10px] font-mono font-medium uppercase text-[#9CA3AF]">
             Human Approval Gate
           </span>
           <div className="mt-1 flex items-baseline gap-2">
             <span
               className={`text-2xl font-mono font-bold tabular-nums ${
-                pendingApprovals.length > 0 ? 'text-[#E9A34A]' : 'text-[#68B99A]'
+                pendingApprovals.length > 0 ? 'text-[#D8CF84]' : 'text-[#E2E8F0]'
               }`}
             >
               {pendingApprovals.length}
             </span>
             <span className="text-[11px] font-mono font-semibold">
               {pendingApprovals.length > 0 ? (
-                <span className="text-[#E9A34A]">ACTION REQUIRED</span>
+                <span className="text-[#D8CF84]">ACTION REQUIRED</span>
               ) : (
-                <span className="text-[#68B99A]">Autonomous</span>
+                <span className="text-[#E2E8F0]">Autonomous</span>
               )}
             </span>
           </div>
@@ -247,19 +247,19 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         {/* Metric 4: Completed Mitigations */}
         <div
           onClick={() => onNavigateTab('pipeline')}
-          className="p-3.5 hover:bg-[#222B23] cursor-pointer transition-colors"
+          className="p-3.5 hover:bg-[#202328] cursor-pointer transition-colors"
         >
-          <span className="block text-[10px] font-mono font-medium text-[#A0AA9F] uppercase">
+          <span className="block text-[10px] font-mono font-medium text-[#9CA3AF] uppercase">
             Completed Actions
           </span>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-mono font-bold text-[#68B99A] tabular-nums">
+            <span className="text-2xl font-mono font-bold text-[#E2E8F0] tabular-nums">
               {stats?.by_status?.completed || 0}
             </span>
-            <span className="text-[11px] font-mono text-[#A0AA9F]">
+            <span className="text-[11px] font-mono text-[#9CA3AF]">
               mitigated
               {(stats?.by_status?.inconclusive || 0) > 0 && (
-                <span className="text-[#E9A34A] ml-1">({stats?.by_status?.inconclusive} inconclusive)</span>
+                <span className="text-[#A0A0AA] ml-1">({stats?.by_status?.inconclusive} inconclusive)</span>
               )}
             </span>
           </div>
@@ -268,20 +268,20 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         {/* Metric 5: Cryptographic Chain State */}
         <div
           onClick={() => onNavigateTab('audit')}
-          className="p-3.5 hover:bg-[#222B23] cursor-pointer transition-colors col-span-2 md:col-span-1"
+          className="p-3.5 hover:bg-[#202328] cursor-pointer transition-colors col-span-2 md:col-span-1"
         >
-          <span className="block text-[10px] font-mono font-medium text-[#A0AA9F] uppercase">
+          <span className="block text-[10px] font-mono font-medium text-[#9CA3AF] uppercase">
             Audit Ledger Status
           </span>
           <div className="mt-1 flex items-baseline gap-2">
             <span
               className={`text-sm font-mono font-bold ${
-                auditVerify?.chain_valid !== false ? 'text-[#68B99A]' : 'text-[#F06464]'
+                auditVerify?.chain_valid !== false ? 'text-[#E2E8F0]' : 'text-[#F16B7A]'
               }`}
             >
               {auditVerify?.chain_valid !== false ? '100% SECURE' : 'COMPROMISED'}
             </span>
-            <span className="text-[10px] font-mono text-[#A0AA9F] truncate">
+            <span className="text-[10px] font-mono text-[#9CA3AF] truncate">
               #{auditVerify?.total_events || 0} events
             </span>
           </div>
@@ -294,43 +294,43 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         <div className="lg:col-span-8 space-y-5">
           {/* ACTIONABLE: Urgent Approval Workspace (displayed if any pending approval exists) */}
           {pendingApprovals.length > 0 && (
-            <div className="rounded-[4px] bg-[#191F1A] border border-[#E9A34A]/50 overflow-hidden">
-              <div className="px-4 py-2.5 bg-[#E9A34A]/10 border-b border-[#E9A34A]/30 flex items-center justify-between">
+            <div className="rounded-[4px] bg-[#181A1E] border border-[#D8CF84]/50 overflow-hidden">
+              <div className="px-4 py-2.5 bg-[#D8CF84]/10 border-b border-[#D8CF84]/30 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 text-[#E9A34A]" />
-                  <h3 className="text-xs font-bold text-[#E9A34A] uppercase tracking-wider font-sans">
+                  <AlertTriangle className="w-4 h-4 text-[#D8CF84]" />
+                  <h3 className="text-xs font-bold text-[#D8CF84] uppercase tracking-wider font-sans">
                     Action Required: Human-In-The-Loop Approval Gate ({pendingApprovals.length})
                   </h3>
                 </div>
                 <button
                   onClick={() => onNavigateTab('approvals')}
-                  className="text-xs font-mono text-[#E9A34A] hover:underline flex items-center gap-1 font-semibold"
+                  className="text-xs font-mono text-[#D8CF84] hover:underline flex items-center gap-1 font-semibold"
                 >
                   <span>Queue Details</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
 
-              <div className="divide-y divide-[#394339]">
+              <div className="divide-y divide-[#383D47]">
                 {pendingApprovals.map((pa) => (
                   <div
                     key={pa.investigation_id}
-                    className="p-3.5 hover:bg-[#222B23] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="p-3.5 hover:bg-[#202328] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
                         <button
                           onClick={() => onSelectInvestigation(pa.investigation_id)}
-                          className="font-mono text-xs font-bold text-[#E9EFE3] hover:text-[#C4E36C]"
+                          className="font-mono text-xs font-bold text-[#F3F4F6] hover:text-[#E11D48]"
                         >
                           {pa.investigation_id}
                         </button>
                         <RiskBadge level={pa.risk_level} score={pa.risk_score} size="sm" />
-                        <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-[2px] bg-[#263027] text-[#A0AA9F]">
+                        <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-[2px] bg-[#282C34] text-[#9CA3AF]">
                           Plan: {pa.plan_id}
                         </span>
                       </div>
-                      <div className="text-xs text-[#A0AA9F] font-sans">
+                      <div className="text-xs text-[#9CA3AF] font-sans">
                         {pa.actions_summary?.map(a => a.action_type || a.action).filter(Boolean).join(', ') || 'Autonomous containment plan generated, awaiting human sign-off.'}
                       </div>
                     </div>
@@ -338,13 +338,13 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         onClick={() => onNavigateTab('approvals')}
-                        className="px-3 py-1.5 rounded-[3px] bg-[#E9A34A] hover:bg-[#E9A34A]/90 text-[#111512] font-semibold text-xs transition-colors font-sans"
+                        className="px-3 py-1.5 rounded-[3px] bg-[#D8CF84] hover:bg-[#D8CF84]/90 text-[#121315] font-semibold text-xs transition-colors font-sans"
                       >
                         Review Plan
                       </button>
                       <button
                         onClick={() => onSelectInvestigation(pa.investigation_id)}
-                        className="px-2.5 py-1.5 rounded-[3px] bg-[#263027] hover:bg-[#222B23] border border-[#394339] text-[#E9EFE3] text-xs font-mono transition-colors"
+                        className="px-2.5 py-1.5 rounded-[3px] bg-[#282C34] hover:bg-[#202328] border border-[#383D47] text-[#F3F4F6] text-xs font-mono transition-colors"
                       >
                         Evidence
                       </button>
@@ -356,17 +356,17 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
           )}
 
           {/* ACTIVE INVESTIGATIONS STREAM TABLE */}
-          <div className="rounded-[4px] bg-[#191F1A] border border-[#394339] overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#394339] bg-[#111512] flex items-center justify-between">
+          <div className="rounded-[4px] bg-[#181A1E] border border-[#383D47] overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#383D47] bg-[#121315] flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Activity className="w-4 h-4 text-[#C4E36C]" />
-                <h3 className="text-xs font-semibold text-[#E9EFE3] uppercase tracking-wider font-sans">
+                <Activity className="w-4 h-4 text-[#E11D48]" />
+                <h3 className="text-xs font-semibold text-[#F3F4F6] uppercase tracking-wider font-sans">
                   Active Threat Pipeline & Investigations
                 </h3>
               </div>
               <button
                 onClick={() => onNavigateTab('pipeline')}
-                className="text-xs font-mono text-[#A0AA9F] hover:text-[#C4E36C] flex items-center gap-1 transition-colors"
+                className="text-xs font-mono text-[#9CA3AF] hover:text-[#E11D48] flex items-center gap-1 transition-colors"
               >
                 <span>View Full Pipeline</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -374,14 +374,14 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
             </div>
 
             {recentInvestigations.length === 0 ? (
-              <div className="p-8 text-center text-xs font-mono text-[#A0AA9F]">
+              <div className="p-8 text-center text-xs font-mono text-[#9CA3AF]">
                 No investigations logged. Click "Ingest Event" to dispatch an investigation.
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-[#394339] text-[10px] font-mono text-[#A0AA9F] uppercase bg-[#111512]">
+                    <tr className="border-b border-[#383D47] text-[10px] font-mono text-[#9CA3AF] uppercase bg-[#121315]">
                       <th className="py-2.5 px-4 font-medium">Incident ID</th>
                       <th className="py-2.5 px-3 font-medium">Risk Score</th>
                       <th className="py-2.5 px-3 font-medium">Gate Status</th>
@@ -390,25 +390,31 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                       <th className="py-2.5 px-4 font-medium text-right">Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#252D26]">
+                  <tbody className="divide-y divide-[#282C34]">
                     {recentInvestigations.map((inv) => (
                       <tr
                         key={inv.investigation_id}
                         onClick={() => onSelectInvestigation(inv.investigation_id)}
-                        className="hover:bg-[#222B23] cursor-pointer transition-colors group"
+                        className="hover:bg-[#202328] cursor-pointer transition-colors group"
                       >
-                        <td className="py-3 px-4 font-mono font-semibold text-[#E9EFE3] group-hover:text-[#C4E36C]">
+                        <td className="py-3 px-4 font-mono font-semibold text-[#F3F4F6] group-hover:text-[#E11D48]">
                           <div className="flex items-center gap-1.5">
                             <span>{inv.investigation_id}</span>
                             {inv.is_test && (
-                              <span className="px-1.5 py-0.2 rounded-[2px] bg-[#394339] text-[#A0AA9F] text-[9px] font-mono border border-[#4D5A4C]">
+                              <span className="px-1.5 py-0.2 rounded-[2px] bg-[#383D47] text-[#9CA3AF] text-[9px] font-mono border border-[#4F5666]">
                                 TEST
                               </span>
                             )}
                           </div>
                         </td>
                         <td className="py-3 px-3">
-                          <RiskBadge level={inv.risk_level} score={inv.risk_score} size="sm" />
+                          <RiskBadge
+                            level={inv.risk_level}
+                            score={inv.risk_score}
+                            status={inv.status}
+                            outcomeSummary={inv.outcome_summary}
+                            size="sm"
+                          />
                         </td>
                         <td className="py-3 px-3">
                           <StatusBadge
@@ -417,10 +423,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                             size="sm"
                           />
                         </td>
-                        <td className="py-3 px-3 font-mono text-[#A0AA9F] capitalize">
+                        <td className="py-3 px-3 font-mono text-[#9CA3AF] capitalize">
                           {inv.event_type}
                         </td>
-                        <td className="py-3 px-3 font-mono text-[#6C776B]">
+                        <td className="py-3 px-3 font-mono text-[#717684]">
                           {new Date(inv.created_at).toLocaleTimeString()}
                         </td>
                         <td className="py-3 px-4 text-right">
@@ -429,7 +435,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                               e.stopPropagation();
                               onSelectInvestigation(inv.investigation_id);
                             }}
-                            className="px-2 py-1 rounded-[2px] bg-[#263027] hover:bg-[#394339] text-[#E9EFE3] text-[11px] font-mono transition-colors"
+                            className="px-2 py-1 rounded-[2px] bg-[#282C34] hover:bg-[#383D47] text-[#F3F4F6] text-[11px] font-mono transition-colors"
                           >
                             Inspect →
                           </button>
@@ -446,75 +452,75 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         {/* RIGHT / SECONDARY WORKSPACE (approx 32% width - 4 cols) */}
         <div className="lg:col-span-4 space-y-5">
           {/* CRYPTOGRAPHIC INTEGRITY APPARATUS */}
-          <div className="rounded-[4px] bg-[#191F1A] border border-[#394339] overflow-hidden">
-            <div className="px-4 py-2.5 bg-[#111512] border-b border-[#394339] flex items-center justify-between">
+          <div className="rounded-[4px] bg-[#181A1E] border border-[#383D47] overflow-hidden">
+            <div className="px-4 py-2.5 bg-[#121315] border-b border-[#383D47] flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Lock className="w-3.5 h-3.5 text-[#C4E36C]" />
-                <h4 className="text-xs font-semibold text-[#E9EFE3] uppercase tracking-wider font-sans">
+                <Lock className="w-3.5 h-3.5 text-[#E11D48]" />
+                <h4 className="text-xs font-semibold text-[#F3F4F6] uppercase tracking-wider font-sans">
                   Cryptographic Integrity Root
                 </h4>
               </div>
-              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-[2px] bg-[#263027] text-[#68B99A] border border-[#394339]">
+              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-[2px] bg-[#282C34] text-[#E2E8F0] border border-[#383D47]">
                 SHA-256
               </span>
             </div>
 
             <div className="p-4 space-y-3 font-mono text-xs">
               <div>
-                <span className="text-[10px] text-[#A0AA9F] uppercase block mb-1">
+                <span className="text-[10px] text-[#9CA3AF] uppercase block mb-1">
                   Rolling Cumulative Root (Head)
                 </span>
-                <div className="flex items-center gap-1.5 bg-[#111512] p-2 rounded-[3px] border border-[#394339]">
-                  <span className="text-[#C4E36C] font-mono text-[11px] truncate flex-1 select-all">
+                <div className="flex items-center gap-1.5 bg-[#121315] p-2 rounded-[3px] border border-[#383D47]">
+                  <span className="text-[#E11D48] font-mono text-[11px] truncate flex-1 select-all">
                     {auditVerify?.head_hash || 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'}
                   </span>
                   <button
                     onClick={() => handleCopyHead(auditVerify?.head_hash || '')}
-                    className="p-1 rounded-[2px] text-[#A0AA9F] hover:text-[#E9EFE3] hover:bg-[#263027]"
+                    className="p-1 rounded-[2px] text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-[#282C34]"
                     title="Copy hash"
                   >
-                    {copiedRoot ? <Check className="w-3.5 h-3.5 text-[#68B99A]" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedRoot ? <Check className="w-3.5 h-3.5 text-[#E2E8F0]" /> : <Copy className="w-3.5 h-3.5" />}
                   </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 text-[11px] pt-1 border-t border-[#252D26]">
+              <div className="grid grid-cols-2 gap-2 text-[11px] pt-1 border-t border-[#282C34]">
                 <div>
-                  <span className="text-[#A0AA9F] block">Events Chained:</span>
-                  <span className="text-[#E9EFE3] font-bold">
+                  <span className="text-[#9CA3AF] block">Events Chained:</span>
+                  <span className="text-[#F3F4F6] font-bold">
                     {auditVerify?.total_events || 0}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[#A0AA9F] block">Sequence State:</span>
-                  <span className="text-[#68B99A] font-bold">Unbroken</span>
+                  <span className="text-[#9CA3AF] block">Sequence State:</span>
+                  <span className="text-[#E2E8F0] font-bold">Unbroken</span>
                 </div>
               </div>
 
               <button
                 onClick={() => onNavigateTab('audit')}
-                className="w-full mt-2 py-1.5 px-3 rounded-[3px] bg-[#263027] hover:bg-[#222B23] border border-[#394339] text-[#E9EFE3] text-xs font-sans font-medium flex items-center justify-center gap-1.5 transition-colors"
+                className="w-full mt-2 py-1.5 px-3 rounded-[3px] bg-[#282C34] hover:bg-[#202328] border border-[#383D47] text-[#F3F4F6] text-xs font-sans font-medium flex items-center justify-center gap-1.5 transition-colors"
               >
-                <Fingerprint className="w-3.5 h-3.5 text-[#C4E36C]" />
+                <Fingerprint className="w-3.5 h-3.5 text-[#E11D48]" />
                 <span>Open Audit Ledger Workbench</span>
               </button>
             </div>
           </div>
 
           {/* RISK & LIFECYCLE DISTRIBUTION (Restrained tactical bars, NO neon circles) */}
-          <div className="rounded-[4px] bg-[#191F1A] border border-[#394339] p-4 space-y-3">
-            <h4 className="text-xs font-semibold text-[#E9EFE3] uppercase tracking-wider font-sans">
+          <div className="rounded-[4px] bg-[#181A1E] border border-[#383D47] p-4 space-y-3">
+            <h4 className="text-xs font-semibold text-[#F3F4F6] uppercase tracking-wider font-sans">
               Threat Severity Distribution
             </h4>
-            <div className="space-y-2 text-xs font-mono">
+            <div className="space-y-2.5 text-xs font-mono">
               <div>
-                <div className="flex justify-between text-[#A0AA9F] text-[11px] mb-1">
+                <div className="flex justify-between text-[#9CA3AF] text-[11px] mb-1">
                   <span>Critical Severity</span>
-                  <span className="text-[#F06464] font-bold">{stats?.by_risk_level?.critical || 0}</span>
+                  <span className="text-[#F16B7A] font-bold">{stats?.by_risk_level?.critical || 0}</span>
                 </div>
-                <div className="h-1.5 w-full bg-[#111512] rounded-[2px] overflow-hidden">
+                <div className="h-1.5 w-full bg-[#121315] rounded-[2px] overflow-hidden">
                   <div
-                    className="h-full bg-[#F06464]"
+                    className="h-full bg-[#F16B7A]"
                     style={{
                       width: `${Math.min(
                         100,
@@ -526,13 +532,13 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
               </div>
 
               <div>
-                <div className="flex justify-between text-[#A0AA9F] text-[11px] mb-1">
+                <div className="flex justify-between text-[#9CA3AF] text-[11px] mb-1">
                   <span>High Severity</span>
-                  <span className="text-[#E9A34A] font-bold">{stats?.by_risk_level?.high || 0}</span>
+                  <span className="text-[#B88AE2] font-bold">{stats?.by_risk_level?.high || 0}</span>
                 </div>
-                <div className="h-1.5 w-full bg-[#111512] rounded-[2px] overflow-hidden">
+                <div className="h-1.5 w-full bg-[#121315] rounded-[2px] overflow-hidden">
                   <div
-                    className="h-full bg-[#E9A34A]"
+                    className="h-full bg-[#B88AE2]"
                     style={{
                       width: `${Math.min(
                         100,
@@ -544,19 +550,55 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
               </div>
 
               <div>
-                <div className="flex justify-between text-[#A0AA9F] text-[11px] mb-1">
-                  <span>Medium & Low</span>
-                  <span className="text-[#83B49D] font-bold">
-                    {(stats?.by_risk_level?.medium || 0) + (stats?.by_risk_level?.low || 0)}
-                  </span>
+                <div className="flex justify-between text-[#9CA3AF] text-[11px] mb-1">
+                  <span>Medium Severity</span>
+                  <span className="text-[#D8CF84] font-bold">{stats?.by_risk_level?.medium || 0}</span>
                 </div>
-                <div className="h-1.5 w-full bg-[#111512] rounded-[2px] overflow-hidden">
+                <div className="h-1.5 w-full bg-[#121315] rounded-[2px] overflow-hidden">
                   <div
-                    className="h-full bg-[#83B49D]"
+                    className="h-full bg-[#D8CF84]"
                     style={{
                       width: `${Math.min(
                         100,
-                        (((stats?.by_risk_level?.medium || 0) + (stats?.by_risk_level?.low || 0)) /
+                        ((stats?.by_risk_level?.medium || 0) / (stats?.total_investigations || 1)) * 100
+                      )}%`,
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex justify-between text-[#9CA3AF] text-[11px] mb-1">
+                  <span>Low Severity</span>
+                  <span className="text-[#B0A2C7] font-bold">{stats?.by_risk_level?.low || 0}</span>
+                </div>
+                <div className="h-1.5 w-full bg-[#121315] rounded-[2px] overflow-hidden">
+                  <div
+                    className="h-full bg-[#B0A2C7]"
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        ((stats?.by_risk_level?.low || 0) / (stats?.total_investigations || 1)) * 100
+                      )}%`,
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex justify-between text-[#9CA3AF] text-[11px] mb-1">
+                  <span>Unassessed / Inconclusive</span>
+                  <span className="text-[#A0A0AA] font-bold">
+                    {(stats?.by_risk_level?.unassessed || 0) + (stats?.by_risk_level?.unassigned || 0)}
+                  </span>
+                </div>
+                <div className="h-1.5 w-full bg-[#121315] rounded-[2px] overflow-hidden">
+                  <div
+                    className="h-full bg-[#A0A0AA]"
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        (((stats?.by_risk_level?.unassessed || 0) + (stats?.by_risk_level?.unassigned || 0)) /
                           (stats?.total_investigations || 1)) *
                           100
                       )}%`,
@@ -568,12 +610,12 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
           </div>
 
           {/* REAL-TIME FORENSIC EVENT STREAM */}
-          <div className="rounded-[4px] bg-[#191F1A] border border-[#394339] overflow-hidden">
-            <div className="px-4 py-2.5 bg-[#111512] border-b border-[#394339] flex items-center justify-between">
-              <h4 className="text-xs font-semibold text-[#E9EFE3] uppercase tracking-wider font-sans">
+          <div className="rounded-[4px] bg-[#181A1E] border border-[#383D47] overflow-hidden">
+            <div className="px-4 py-2.5 bg-[#121315] border-b border-[#383D47] flex items-center justify-between">
+              <h4 className="text-xs font-semibold text-[#F3F4F6] uppercase tracking-wider font-sans">
                 Real-Time Forensic Audit Stream
               </h4>
-              <span className="w-2 h-2 rounded-full bg-[#68B99A] animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-[#E2E8F0] animate-pulse" />
             </div>
 
             <div className="p-3 max-h-[360px] overflow-y-auto">

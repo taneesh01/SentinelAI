@@ -146,6 +146,11 @@ def clear_execution_ownership_state() -> None:
         _active_investigation_tasks.clear()
         _active_worker_events.clear()
         _server_shutting_down = False
+    try:
+        from backend.app.execution.admission import reset_admission_controller
+        reset_admission_controller()
+    except ImportError:
+        pass
 
 
 # Process exclusivity via file lock

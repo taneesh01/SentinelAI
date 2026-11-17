@@ -100,6 +100,10 @@ class SecOpsInvestigationState(TypedDict, total=False):
     # Phase 9 additions — typed as Any to avoid circular import with execution.schemas;
     # runtime type safety enforced by ExecutionResult Pydantic model.
     execution_result: Any
+    # Phase 14.3.3 additions — investigation-wide deadline and retry accounting
+    investigation_start_utc: str | None
+    investigation_deadline_utc: str | None
+    transport_retries: Annotated[list[dict[str, Any]], operator.add]
     status: InvestigationStatus
     error: str | None
 

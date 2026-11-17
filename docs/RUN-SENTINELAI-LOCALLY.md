@@ -219,7 +219,8 @@ Once the server is running, open your web browser (Chrome, Safari, Firefox, or B
 | :--- | :--- | :--- |
 | **SOC Dashboard Console** | **[http://127.0.0.1:8000/ui](http://127.0.0.1:8000/ui)** | Full cybersecurity dashboard |
 | **Swagger Interactive Docs**| **[http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)** | Direct API exploration & execution |
-| **Health Check** | **[http://127.0.0.1:8000/health](http://127.0.0.1:8000/health)** | Server status check (`{"status":"ok"}`) |
+| **Health Check** | **[http://127.0.0.1:8000/health](http://127.0.0.1:8000/health)** | Server liveness check (`{"status":"ok"}`); retains `"phase": "11"` as a legacy compatibility field while live subsystem status is exposed separately under `"subsystems"` |
+| **Readiness Probe** | **[http://127.0.0.1:8000/ready](http://127.0.0.1:8000/ready)** | Admission, database, and degraded-LLM readiness status |
 
 ### Logging In:
 1. Navigate to **`http://127.0.0.1:8000/ui`**.

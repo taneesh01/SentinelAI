@@ -73,7 +73,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       id: 'nav-overview',
       category: 'Navigation',
       label: 'Go to SOC Dashboard Overview',
-      icon: <Activity className="w-4 h-4 text-[#C4E36C]" />,
+      icon: <Activity className="w-4 h-4 text-[#E11D48]" />,
       action: () => {
         onNavigate('dashboard');
         onClose();
@@ -83,7 +83,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       id: 'nav-pipeline',
       category: 'Navigation',
       label: 'Go to Investigation Pipeline',
-      icon: <Terminal className="w-4 h-4 text-[#8CB8D8]" />,
+      icon: <Terminal className="w-4 h-4 text-[#94A3B8]" />,
       action: () => {
         onNavigate('pipeline');
         onClose();
@@ -93,7 +93,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       id: 'nav-approvals',
       category: 'Navigation',
       label: 'Go to Pending Human Approvals Queue',
-      icon: <CheckSquare className="w-4 h-4 text-[#E9A34A]" />,
+      icon: <CheckSquare className="w-4 h-4 text-[#D8CF84]" />,
       action: () => {
         onNavigate('approvals');
         onClose();
@@ -103,7 +103,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       id: 'nav-audit',
       category: 'Navigation',
       label: 'Go to Cryptographic Audit Ledger',
-      icon: <FileText className="w-4 h-4 text-[#83B49D]" />,
+      icon: <FileText className="w-4 h-4 text-[#94A3B8]" />,
       action: () => {
         onNavigate('audit');
         onClose();
@@ -117,7 +117,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       id: 'act-trigger',
       category: 'Actions',
       label: 'Ingest New SecOps Event Observable',
-      icon: <Plus className="w-4 h-4 text-[#C4E36C]" />,
+      icon: <Plus className="w-4 h-4 text-[#E11D48]" />,
       action: () => {
         triggerFn();
         onClose();
@@ -129,7 +129,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     id: 'act-logout',
     category: 'Actions',
     label: 'Sign Out / Terminate Console Session',
-    icon: <LogOut className="w-4 h-4 text-[#F06464]" />,
+    icon: <LogOut className="w-4 h-4 text-[#F16B7A]" />,
     action: () => {
       logout();
       onClose();
@@ -155,7 +155,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       id: inv.investigation_id,
       category: 'Live Investigations',
       label: `${inv.investigation_id} [${inv.event_type}] - ${inv.status}`,
-      icon: <ShieldAlert className="w-4 h-4 text-[#E9A34A]" />,
+      icon: <ShieldAlert className="w-4 h-4 text-[#D8CF84]" />,
       action: () => {
         onSelectInvestigation(inv.investigation_id);
         onClose();
@@ -192,11 +192,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4 bg-[#111512]/80 backdrop-blur-sm animate-fade-in">
-      <div className="w-full max-w-xl bg-[#191F1A] border border-[#394339] rounded-[4px] shadow-tac-modal overflow-hidden animate-slide-up">
+    <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4 bg-[#121315]/80 backdrop-blur-sm animate-fade-in">
+      <div className="w-full max-w-xl bg-[#181A1E] border border-[#383D47] rounded-[4px] shadow-tac-modal overflow-hidden animate-slide-up">
         {/* Search Input Bar */}
-        <div className="flex items-center px-4 py-3 border-b border-[#394339] bg-[#111512]">
-          <Search className="w-4 h-4 text-[#A0AA9F] mr-3 shrink-0" />
+        <div className="flex items-center px-4 py-3 border-b border-[#383D47] bg-[#121315]">
+          <Search className="w-4 h-4 text-[#9CA3AF] mr-3 shrink-0" />
           <input
             ref={inputRef}
             type="text"
@@ -206,12 +206,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               setQuery(e.target.value);
               setSelectedIndex(0);
             }}
-            className="w-full bg-transparent text-[#E9EFE3] placeholder-[#6C776B] text-xs font-mono focus:outline-none"
+            className="w-full bg-transparent text-[#F3F4F6] placeholder-[#717684] text-xs font-mono focus:outline-none"
           />
           {query && (
             <button
               onClick={() => setQuery('')}
-              className="p-1 rounded-[2px] text-[#A0AA9F] hover:text-[#E9EFE3]"
+              className="p-1 rounded-[2px] text-[#9CA3AF] hover:text-[#F3F4F6]"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -221,7 +221,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         {/* Action Results List */}
         <div className="max-h-80 overflow-y-auto p-2 space-y-1">
           {allItems.length === 0 ? (
-            <div className="p-6 text-center text-xs font-mono text-[#A0AA9F]">
+            <div className="p-6 text-center text-xs font-mono text-[#9CA3AF]">
               {isSearching ? 'Querying telemetry engine...' : 'No matching commands or investigations.'}
             </div>
           ) : (
@@ -234,15 +234,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                   onMouseEnter={() => setSelectedIndex(idx)}
                   className={`flex items-center justify-between px-3 py-2 rounded-[3px] text-xs cursor-pointer transition-colors ${
                     isSelected
-                      ? 'bg-[#263027] text-[#E9EFE3] border-l-2 border-[#C4E36C]'
-                      : 'text-[#A0AA9F] hover:bg-[#222B23] hover:text-[#E9EFE3]'
+                      ? 'bg-[#282C34] text-[#F3F4F6] border-l-2 border-[#E11D48]'
+                      : 'text-[#9CA3AF] hover:bg-[#202328] hover:text-[#F3F4F6]'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 truncate">
                     {item.icon}
                     <span className="truncate font-sans font-medium">{item.label}</span>
                   </div>
-                  <span className="text-[10px] font-mono text-[#6C776B] uppercase shrink-0 ml-2">
+                  <span className="text-[10px] font-mono text-[#717684] uppercase shrink-0 ml-2">
                     {item.category}
                   </span>
                 </div>
@@ -252,19 +252,19 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         </div>
 
         {/* Footer Keyboard Hints */}
-        <div className="px-3.5 py-2 border-t border-[#394339] bg-[#111512] flex items-center justify-between text-[11px] font-mono text-[#A0AA9F]">
+        <div className="px-3.5 py-2 border-t border-[#383D47] bg-[#121315] flex items-center justify-between text-[11px] font-mono text-[#9CA3AF]">
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-1">
-              <kbd className="px-1 py-0.2 rounded-[2px] bg-[#263027] border border-[#394339] text-[10px] text-[#E9EFE3]">↑↓</kbd>
+              <kbd className="px-1 py-0.2 rounded-[2px] bg-[#282C34] border border-[#383D47] text-[10px] text-[#F3F4F6]">↑↓</kbd>
               Navigate
             </span>
             <span className="flex items-center gap-1">
-              <kbd className="px-1 py-0.2 rounded-[2px] bg-[#263027] border border-[#394339] text-[10px] text-[#E9EFE3]">↵</kbd>
+              <kbd className="px-1 py-0.2 rounded-[2px] bg-[#282C34] border border-[#383D47] text-[10px] text-[#F3F4F6]">↵</kbd>
               Execute
             </span>
           </div>
           <span className="flex items-center gap-1">
-            <kbd className="px-1 py-0.2 rounded-[2px] bg-[#263027] border border-[#394339] text-[10px] text-[#E9EFE3]">ESC</kbd>
+            <kbd className="px-1 py-0.2 rounded-[2px] bg-[#282C34] border border-[#383D47] text-[10px] text-[#F3F4F6]">ESC</kbd>
             Dismiss
           </span>
         </div>

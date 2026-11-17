@@ -5,25 +5,33 @@
 @layer base {
   :root {
     color-scheme: dark;
-    --tac-bg: #111512;
-    --tac-surface: #191F1A;
-    --tac-elevated: #263027;
-    --tac-hover: #222B23;
-    --tac-border: #394339;
-    --tac-border-subtle: #252D26;
-    --tac-border-active: #546354;
-    --tac-primary: #E9EFE3;
-    --tac-secondary: #A0AA9F;
-    --tac-muted: #6C776B;
-    --tac-accent: #C4E36C;
-    --tac-accent-hover: #D4EE85;
-    --tac-accent-secondary: #83B49D;
-    --tac-critical: #F06464;
-    --tac-high: #E9A34A;
-    --tac-medium: #E5D36D;
-    --tac-low: #83B49D;
-    --tac-success: #68B99A;
-    --tac-info: #8CB8D8;
+    --tac-bg: #121315;
+    --tac-surface: #181A1E;
+    --tac-elevated: #282C34;
+    --tac-hover: #202328;
+    --tac-border: #383D47;
+    --tac-border-subtle: #282C34;
+    --tac-border-active: #94A3B8;
+    --tac-primary: #F3F4F6;
+    --tac-secondary: #9CA3AF;
+    --tac-muted: #717684;
+    --tac-accent: #E11D48;
+    --tac-accent-hover: #F43F5E;
+    --tac-accent-secondary: #94A3B8;
+    --tac-critical: #F16B7A;
+    --tac-high: #B88AE2;
+    --tac-medium: #D8CF84;
+    --tac-low: #B0A2C7;
+    --tac-unassessed: #A0A0AA;
+    --tac-success: #E2E8F0;
+    --tac-info: #CBD5E1;
+    --status-pending: #D8CF84;
+    --status-active: #B88AE2;
+    --status-completed: #E2E8F0;
+    --status-rejected: #F16B7A;
+    --status-blocked: #B0A2C7;
+    --status-skipped: #A0A0AA;
+    --status-inconclusive: #A0A0AA;
   }
 
   body {
@@ -44,52 +52,52 @@
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #111512;
+  background: #121315;
 }
 ::-webkit-scrollbar-thumb {
-  background: #263027;
+  background: #282C34;
   border-radius: 2px;
-  border: 1px solid #394339;
+  border: 1px solid #383D47;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #394339;
+  background: #383D47;
 }
 
 /* Centralized Component Utilities */
 .tac-panel {
-  background-color: #191F1A;
-  border: 1px solid #394339;
+  background-color: #181A1E;
+  border: 1px solid #383D47;
   border-radius: 4px;
 }
 
 .tac-panel-elevated {
-  background-color: #263027;
-  border: 1px solid #394339;
+  background-color: #282C34;
+  border: 1px solid #383D47;
   border-radius: 4px;
 }
 
 .tac-input {
-  background-color: #111512;
-  border: 1px solid #394339;
-  color: #E9EFE3;
+  background-color: #121315;
+  border: 1px solid #383D47;
+  color: #F3F4F6;
   border-radius: 3px;
   transition: border-color 0.15s;
 }
 .tac-input:focus {
   outline: none;
-  border-color: #C4E36C;
-  box-shadow: 0 0 0 1px #C4E36C;
+  border-color: #E11D48;
+  box-shadow: 0 0 0 1px #E11D48;
 }
 
 .tac-btn-primary {
-  background-color: #C4E36C;
-  color: #111512;
+  background-color: #E11D48;
+  color: #FFFFFF;
   font-weight: 600;
   border-radius: 3px;
   transition: background-color 0.15s, opacity 0.15s;
 }
 .tac-btn-primary:hover {
-  background-color: #D4EE85;
+  background-color: #F43F5E;
 }
 .tac-btn-primary:disabled {
   opacity: 0.5;
@@ -97,13 +105,13 @@
 }
 
 .tac-btn-secondary {
-  background-color: #263027;
-  border: 1px solid #394339;
-  color: #E9EFE3;
+  background-color: #282C34;
+  border: 1px solid #383D47;
+  color: #F3F4F6;
   border-radius: 3px;
   transition: background-color 0.15s, border-color 0.15s;
 }
 .tac-btn-secondary:hover {
-  background-color: #222B23;
-  border-color: #546354;
+  background-color: #202328;
+  border-color: #94A3B8;
 }

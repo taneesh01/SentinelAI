@@ -555,49 +555,49 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#111512]/80 backdrop-blur-sm animate-fade-in">
-      <div className="w-full max-w-3xl bg-[#191F1A] border border-[#394339] rounded-[4px] shadow-tac-modal overflow-hidden text-[#E9EFE3] flex flex-col max-h-[90vh] animate-slide-up">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#121315]/80 backdrop-blur-sm animate-fade-in">
+      <div className="w-full max-w-3xl bg-[#181A1E] border border-[#383D47] rounded-[4px] shadow-tac-modal overflow-hidden text-[#F3F4F6] flex flex-col max-h-[90vh] animate-slide-up">
         {/* Modal Header */}
-        <div className="px-5 py-3.5 border-b border-[#394339] bg-[#111512] flex items-center justify-between shrink-0">
+        <div className="px-5 py-3.5 border-b border-[#383D47] bg-[#121315] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="p-1 rounded-[2px] bg-[#263027] text-[#C4E36C] border border-[#394339]">
-              <Terminal className="w-4 h-4 text-[#C4E36C]" />
+            <div className="p-1 rounded-[2px] bg-[#282C34] text-[#E11D48] border border-[#383D47]">
+              <Terminal className="w-4 h-4 text-[#E11D48]" />
             </div>
             <div>
-              <h3 className="font-semibold text-[#E9EFE3] text-sm tracking-tight font-sans">
+              <h3 className="font-semibold text-[#F3F4F6] text-sm tracking-tight font-sans">
                 Evidence-Based Incident Ingestion
               </h3>
-              <span className="text-[10px] font-mono text-[#A0AA9F]">
+              <span className="text-[10px] font-mono text-[#9CA3AF]">
                 Normalized forensic intake, automated observable extraction, and engine dispatch
               </span>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-[2px] text-[#A0AA9F] hover:text-[#E9EFE3] hover:bg-[#263027] transition-colors"
+            className="p-1 rounded-[2px] text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-[#282C34] transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Step Indicator & Category Picker */}
-        <div className="border-b border-[#394339] bg-[#151B16] px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="border-b border-[#383D47] bg-[#16171A] px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-1.5 text-xs font-mono">
             <span
               className={`px-2 py-0.5 rounded-[2px] ${
                 step === 'input'
-                  ? 'bg-[#263027] text-[#C4E36C] border border-[#C4E36C]/40 font-bold'
-                  : 'text-[#A0AA9F]'
+                  ? 'bg-[#282C34] text-[#E11D48] border border-[#E11D48]/40 font-bold'
+                  : 'text-[#9CA3AF]'
               }`}
             >
               1. Evidence Intake
             </span>
-            <ChevronRight className="w-3.5 h-3.5 text-[#6C776B]" />
+            <ChevronRight className="w-3.5 h-3.5 text-[#717684]" />
             <span
               className={`px-2 py-0.5 rounded-[2px] ${
                 step === 'preview'
-                  ? 'bg-[#263027] text-[#C4E36C] border border-[#C4E36C]/40 font-bold'
-                  : 'text-[#A0AA9F]'
+                  ? 'bg-[#282C34] text-[#E11D48] border border-[#E11D48]/40 font-bold'
+                  : 'text-[#9CA3AF]'
               }`}
             >
               2. Observable Review & Dispatch
@@ -605,7 +605,7 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
           </div>
 
           {step === 'input' && (
-            <span className="text-[10px] font-mono text-[#68B99A] flex items-center gap-1">
+            <span className="text-[10px] font-mono text-[#E2E8F0] flex items-center gap-1">
               <Lock className="w-3 h-3" /> Safe quarantine & zero host execution
             </span>
           )}
@@ -613,8 +613,8 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
 
         {/* Category Selector Tabs */}
         {step === 'input' && (
-          <div className="p-4 border-b border-[#394339] bg-[#111512] shrink-0">
-            <label className="block text-[11px] font-mono text-[#A0AA9F] uppercase mb-2">
+          <div className="p-4 border-b border-[#383D47] bg-[#121315] shrink-0">
+            <label className="block text-[11px] font-mono text-[#9CA3AF] uppercase mb-2">
               Select Threat Incident Category
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -628,17 +628,17 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                     onClick={() => handleCategoryChange(cat.id)}
                     className={`p-2.5 rounded-[3px] text-left border transition-all flex flex-col justify-between ${
                       isActive
-                        ? 'bg-[#263027] text-[#C4E36C] border-[#C4E36C]'
-                        : 'bg-[#191F1A] text-[#A0AA9F] border-[#394339] hover:bg-[#222B23] hover:text-[#E9EFE3]'
+                        ? 'bg-[#282C34] text-[#E11D48] border-[#E11D48]'
+                        : 'bg-[#181A1E] text-[#9CA3AF] border-[#383D47] hover:bg-[#202328] hover:text-[#F3F4F6]'
                     }`}
                   >
                     <div className="flex items-center gap-2 mb-1">
-                      <Icon className={`w-4 h-4 ${isActive ? 'text-[#C4E36C]' : 'text-[#A0AA9F]'}`} />
-                      <span className="font-semibold text-xs font-sans text-[#E9EFE3]">
+                      <Icon className={`w-4 h-4 ${isActive ? 'text-[#E11D48]' : 'text-[#9CA3AF]'}`} />
+                      <span className="font-semibold text-xs font-sans text-[#F3F4F6]">
                         {cat.title}
                       </span>
                     </div>
-                    <span className="text-[10px] font-mono text-[#A0AA9F] leading-tight">
+                    <span className="text-[10px] font-mono text-[#9CA3AF] leading-tight">
                       {cat.subtitle}
                     </span>
                   </button>
@@ -652,7 +652,7 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
         <div className="p-5 overflow-y-auto space-y-4 flex-1">
           {/* Error notifications */}
           {(parsingError || dispatchError) && (
-            <div className="p-3 rounded-[3px] bg-[#F06464]/10 border border-[#F06464]/40 text-[#F06464] text-xs font-mono flex items-start gap-2">
+            <div className="p-3 rounded-[3px] bg-[#F16B7A]/10 border border-[#F16B7A]/40 text-[#F16B7A] text-xs font-mono flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{parsingError || dispatchError}</span>
             </div>
@@ -664,48 +664,48 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
               {/* PHISHING INTAKE */}
               {category === 'phishing' && (
                 <div className="space-y-4">
-                  <div className="p-3 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#A0AA9F] flex items-start gap-2.5">
-                    <Info className="w-4 h-4 text-[#8CB8D8] shrink-0 mt-0.5" />
+                  <div className="p-3 rounded-[3px] bg-[#121315] border border-[#383D47] text-xs font-mono text-[#9CA3AF] flex items-start gap-2.5">
+                    <Info className="w-4 h-4 text-[#94A3B8] shrink-0 mt-0.5" />
                     <div>
-                      <strong className="text-[#E9EFE3]">Phishing Forensic Ingestion:</strong> Paste email
+                      <strong className="text-[#F3F4F6]">Phishing Forensic Ingestion:</strong> Paste email
                       headers, full body message text, or suspicious URLs. All extracted links will be defanged
-                      automatically. Supported file uploads include <code className="text-[#C4E36C]">.eml</code>,{' '}
-                      <code className="text-[#C4E36C]">.msg</code>, and email attachments.
+                      automatically. Supported file uploads include <code className="text-[#E11D48]">.eml</code>,{' '}
+                      <code className="text-[#E11D48]">.msg</code>, and email attachments.
                     </div>
                   </div>
 
                   {/* Email text & headers */}
                   <div>
-                    <label className="block text-xs font-medium text-[#A0AA9F] font-sans mb-1">
-                      Suspicious Email Body / RFC-822 Headers <span className="text-[#6C776B] font-mono">(Plain text or raw email)</span>
+                    <label className="block text-xs font-medium text-[#9CA3AF] font-sans mb-1">
+                      Suspicious Email Body / RFC-822 Headers <span className="text-[#717684] font-mono">(Plain text or raw email)</span>
                     </label>
                     <textarea
                       rows={5}
                       placeholder={`From: alert@external-security-check.invalid\nTo: finance-ops@company.local\nSubject: Urgent: Verify Account Security\n\nPlease verify your login immediately at https://login-verify-account-security.invalid`}
                       value={phishEmailText}
                       onChange={(e) => setPhishEmailText(e.target.value)}
-                      className="w-full p-2.5 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#E9EFE3] placeholder-[#6C776B] focus:outline-none focus:border-[#C4E36C] leading-relaxed resize-y"
+                      className="w-full p-2.5 rounded-[3px] bg-[#121315] border border-[#383D47] text-xs font-mono text-[#F3F4F6] placeholder-[#717684] focus:outline-none focus:border-[#E11D48] leading-relaxed resize-y"
                     />
                   </div>
 
                   {/* Suspicious URLs */}
                   <div>
-                    <label className="block text-xs font-medium text-[#A0AA9F] font-sans mb-1">
-                      Suspicious URLs <span className="text-[#6C776B] font-mono">(One per line)</span>
+                    <label className="block text-xs font-medium text-[#9CA3AF] font-sans mb-1">
+                      Suspicious URLs <span className="text-[#717684] font-mono">(One per line)</span>
                     </label>
                     <textarea
                       rows={2}
                       placeholder="https://malicious-portal.example/login&#10;http://verify-credentials.org/session"
                       value={phishUrls}
                       onChange={(e) => setPhishUrls(e.target.value)}
-                      className="w-full p-2.5 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#E9EFE3] placeholder-[#6C776B] focus:outline-none focus:border-[#C4E36C] resize-y"
+                      className="w-full p-2.5 rounded-[3px] bg-[#121315] border border-[#383D47] text-xs font-mono text-[#F3F4F6] placeholder-[#717684] focus:outline-none focus:border-[#E11D48] resize-y"
                     />
                   </div>
 
                   {/* Contextual Fields */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-[11px] font-medium text-[#A0AA9F] font-sans mb-1">
+                      <label className="block text-[11px] font-medium text-[#9CA3AF] font-sans mb-1">
                         Target Recipient Mailbox
                       </label>
                       <input
@@ -713,11 +713,11 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                         placeholder="victim@company.local"
                         value={phishRecipient}
                         onChange={(e) => setPhishRecipient(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#E9EFE3] focus:outline-none focus:border-[#C4E36C]"
+                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#121315] border border-[#383D47] text-xs font-mono text-[#F3F4F6] focus:outline-none focus:border-[#E11D48]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-[#A0AA9F] font-sans mb-1">
+                      <label className="block text-[11px] font-medium text-[#9CA3AF] font-sans mb-1">
                         Reported Sender Address
                       </label>
                       <input
@@ -725,11 +725,11 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                         placeholder="spoofed@partner.invalid"
                         value={phishSender}
                         onChange={(e) => setPhishSender(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#E9EFE3] focus:outline-none focus:border-[#C4E36C]"
+                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#121315] border border-[#383D47] text-xs font-mono text-[#F3F4F6] focus:outline-none focus:border-[#E11D48]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-[#A0AA9F] font-sans mb-1">
+                      <label className="block text-[11px] font-medium text-[#9CA3AF] font-sans mb-1">
                         Reported Email Subject
                       </label>
                       <input
@@ -737,7 +737,7 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                         placeholder="Urgent Security Alert"
                         value={phishSubject}
                         onChange={(e) => setPhishSubject(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#E9EFE3] focus:outline-none focus:border-[#C4E36C]"
+                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#121315] border border-[#383D47] text-xs font-mono text-[#F3F4F6] focus:outline-none focus:border-[#E11D48]"
                       />
                     </div>
                   </div>
@@ -747,33 +747,33 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
               {/* RANSOMWARE INTAKE */}
               {category === 'ransomware' && (
                 <div className="space-y-4">
-                  <div className="p-3 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#A0AA9F] flex items-start gap-2.5">
-                    <ShieldAlert className="w-4 h-4 text-[#F06464] shrink-0 mt-0.5" />
+                  <div className="p-3 rounded-[3px] bg-[#121315] border border-[#383D47] text-xs font-mono text-[#9CA3AF] flex items-start gap-2.5">
+                    <ShieldAlert className="w-4 h-4 text-[#F16B7A] shrink-0 mt-0.5" />
                     <div>
-                      <strong className="text-[#E9EFE3]">Ransomware Evidence & Static Triage:</strong> Upload suspected
-                      malicious payloads or encrypted sample files. All files are isolated with <code className="text-[#C4E36C]">0o600</code> permissions,
-                      hashed (SHA-256), and analyzed for Shannon entropy. <strong className="text-[#F06464]">Zero host execution guarantee:</strong> No samples are executed on the host. Dynamic detonation sandboxes are currently offline.
+                      <strong className="text-[#F3F4F6]">Ransomware Evidence & Static Triage:</strong> Upload suspected
+                      malicious payloads or encrypted sample files. All files are isolated with <code className="text-[#E11D48]">0o600</code> permissions,
+                      hashed (SHA-256), and analyzed for Shannon entropy. <strong className="text-[#F16B7A]">Zero host execution guarantee:</strong> No samples are executed on the host. Dynamic detonation sandboxes are currently offline.
                     </div>
                   </div>
 
                   {/* Ransom Note Text */}
                   <div>
-                    <label className="block text-xs font-medium text-[#A0AA9F] font-sans mb-1">
-                      Ransom Note Text <span className="text-[#6C776B] font-mono">(Paste README / DECRYPT instructions)</span>
+                    <label className="block text-xs font-medium text-[#9CA3AF] font-sans mb-1">
+                      Ransom Note Text <span className="text-[#717684] font-mono">(Paste README / DECRYPT instructions)</span>
                     </label>
                     <textarea
                       rows={4}
                       placeholder={`All your files have been encrypted with military-grade encryption.\nTo recover your files, contact us via Tor at: medusa28347923847293847.onion\nSend 0.75 BTC to wallet: bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`}
                       value={ransomNoteText}
                       onChange={(e) => setRansomNoteText(e.target.value)}
-                      className="w-full p-2.5 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#E9EFE3] placeholder-[#6C776B] focus:outline-none focus:border-[#C4E36C] leading-relaxed resize-y"
+                      className="w-full p-2.5 rounded-[3px] bg-[#121315] border border-[#383D47] text-xs font-mono text-[#F3F4F6] placeholder-[#717684] focus:outline-none focus:border-[#E11D48] leading-relaxed resize-y"
                     />
                   </div>
 
                   {/* Endpoint Context */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
                     <div>
-                      <label className="block text-[11px] font-medium text-[#A0AA9F] font-sans mb-1">
+                      <label className="block text-[11px] font-medium text-[#9CA3AF] font-sans mb-1">
                         Affected Hostname
                       </label>
                       <input
@@ -781,11 +781,11 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                         placeholder="workstation-fin-04"
                         value={affectedHost}
                         onChange={(e) => setAffectedHost(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#E9EFE3] focus:outline-none focus:border-[#C4E36C]"
+                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#121315] border border-[#383D47] text-xs font-mono text-[#F3F4F6] focus:outline-none focus:border-[#E11D48]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-[#A0AA9F] font-sans mb-1">
+                      <label className="block text-[11px] font-medium text-[#9CA3AF] font-sans mb-1">
                         Affected Username
                       </label>
                       <input
@@ -793,11 +793,11 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                         placeholder="alice.finance"
                         value={affectedUser}
                         onChange={(e) => setAffectedUser(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#E9EFE3] focus:outline-none focus:border-[#C4E36C]"
+                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#121315] border border-[#383D47] text-xs font-mono text-[#F3F4F6] focus:outline-none focus:border-[#E11D48]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-[#A0AA9F] font-sans mb-1">
+                      <label className="block text-[11px] font-medium text-[#9CA3AF] font-sans mb-1">
                         Encrypted Extension
                       </label>
                       <input
@@ -805,11 +805,11 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                         placeholder=".locked / .enc"
                         value={encryptedExtension}
                         onChange={(e) => setEncryptedExtension(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#E9EFE3] focus:outline-none focus:border-[#C4E36C]"
+                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#121315] border border-[#383D47] text-xs font-mono text-[#F3F4F6] focus:outline-none focus:border-[#E11D48]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-[#A0AA9F] font-sans mb-1">
+                      <label className="block text-[11px] font-medium text-[#9CA3AF] font-sans mb-1">
                         Suspicious Process
                       </label>
                       <input
@@ -817,7 +817,7 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                         placeholder="enc_payload.exe"
                         value={suspiciousProcess}
                         onChange={(e) => setSuspiciousProcess(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#E9EFE3] focus:outline-none focus:border-[#C4E36C]"
+                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#121315] border border-[#383D47] text-xs font-mono text-[#F3F4F6] focus:outline-none focus:border-[#E11D48]"
                       />
                     </div>
                   </div>
@@ -827,10 +827,10 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
               {/* BRUTE FORCE INTAKE */}
               {category === 'brute_force' && (
                 <div className="space-y-4">
-                  <div className="p-3 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#A0AA9F] flex items-start gap-2.5">
-                    <KeyRound className="w-4 h-4 text-[#E9A34A] shrink-0 mt-0.5" />
+                  <div className="p-3 rounded-[3px] bg-[#121315] border border-[#383D47] text-xs font-mono text-[#9CA3AF] flex items-start gap-2.5">
+                    <KeyRound className="w-4 h-4 text-[#E11D48] shrink-0 mt-0.5" />
                     <div>
-                      <strong className="text-[#E9EFE3]">Authentication Abuse Ingestion:</strong> Paste SSH, PAM,
+                      <strong className="text-[#F3F4F6]">Authentication Abuse Ingestion:</strong> Paste SSH, PAM,
                       syslog, or web auth logs. The parser detects source attacking IPs, targeted usernames, failure
                       counts, and flags successful logins following high-frequency failures as potential compromises.
                     </div>
@@ -838,28 +838,28 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
 
                   {/* Auth logs text */}
                   <div>
-                    <label className="block text-xs font-medium text-[#A0AA9F] font-sans mb-1">
-                      Authentication Logs <span className="text-[#6C776B] font-mono">(sshd, pam, syslog, or CSV)</span>
+                    <label className="block text-xs font-medium text-[#9CA3AF] font-sans mb-1">
+                      Authentication Logs <span className="text-[#717684] font-mono">(sshd, pam, syslog, or CSV)</span>
                     </label>
                     <textarea
                       rows={5}
                       placeholder={`Nov 15 04:12:01 edge-gateway sshd[1420]: Failed password for root from 198.51.100.88 port 48292 ssh2\nNov 15 04:12:03 edge-gateway sshd[1422]: Failed password for admin from 198.51.100.88 port 48294 ssh2\nNov 15 04:12:05 edge-gateway sshd[1425]: Accepted password for admin from 198.51.100.88 port 48296 ssh2`}
                       value={authLogText}
                       onChange={(e) => setAuthLogText(e.target.value)}
-                      className="w-full p-2.5 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#E9EFE3] placeholder-[#6C776B] focus:outline-none focus:border-[#C4E36C] leading-relaxed resize-y"
+                      className="w-full p-2.5 rounded-[3px] bg-[#121315] border border-[#383D47] text-xs font-mono text-[#F3F4F6] placeholder-[#717684] focus:outline-none focus:border-[#E11D48] leading-relaxed resize-y"
                     />
                   </div>
 
                   {/* Brute Force Context */}
                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                     <div>
-                      <label className="block text-[11px] font-medium text-[#A0AA9F] font-sans mb-1">
+                      <label className="block text-[11px] font-medium text-[#9CA3AF] font-sans mb-1">
                         Target Service
                       </label>
                       <select
                         value={targetService}
                         onChange={(e) => setTargetService(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#E9EFE3] focus:outline-none focus:border-[#C4E36C]"
+                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#121315] border border-[#383D47] text-xs font-mono text-[#F3F4F6] focus:outline-none focus:border-[#E11D48]"
                       >
                         <option value="ssh">SSH (Port 22)</option>
                         <option value="rdp">RDP (Port 3389)</option>
@@ -869,7 +869,7 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-[#A0AA9F] font-sans mb-1">
+                      <label className="block text-[11px] font-medium text-[#9CA3AF] font-sans mb-1">
                         Target Host or IP
                       </label>
                       <input
@@ -877,11 +877,11 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                         placeholder="10.0.4.15"
                         value={targetIp}
                         onChange={(e) => setTargetIp(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#E9EFE3] focus:outline-none focus:border-[#C4E36C]"
+                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#121315] border border-[#383D47] text-xs font-mono text-[#F3F4F6] focus:outline-none focus:border-[#E11D48]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-[#A0AA9F] font-sans mb-1">
+                      <label className="block text-[11px] font-medium text-[#9CA3AF] font-sans mb-1">
                         Primary Targeted Account
                       </label>
                       <input
@@ -889,11 +889,11 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                         placeholder="root / admin"
                         value={targetedAccount}
                         onChange={(e) => setTargetedAccount(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#E9EFE3] focus:outline-none focus:border-[#C4E36C]"
+                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#121315] border border-[#383D47] text-xs font-mono text-[#F3F4F6] focus:outline-none focus:border-[#E11D48]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-[#A0AA9F] font-sans mb-1">
+                      <label className="block text-[11px] font-medium text-[#9CA3AF] font-sans mb-1">
                         Observed Time Range
                       </label>
                       <input
@@ -901,7 +901,7 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                         placeholder="Past 2 hours"
                         value={timeRange}
                         onChange={(e) => setTimeRange(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#E9EFE3] focus:outline-none focus:border-[#C4E36C]"
+                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#121315] border border-[#383D47] text-xs font-mono text-[#F3F4F6] focus:outline-none focus:border-[#E11D48]"
                       />
                     </div>
                   </div>
@@ -911,34 +911,34 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
               {/* PORT SCAN INTAKE */}
               {category === 'port_scan' && (
                 <div className="space-y-4">
-                  <div className="p-3 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#A0AA9F] flex items-start gap-2.5">
-                    <Network className="w-4 h-4 text-[#8CB8D8] shrink-0 mt-0.5" />
+                  <div className="p-3 rounded-[3px] bg-[#121315] border border-[#383D47] text-xs font-mono text-[#9CA3AF] flex items-start gap-2.5">
+                    <Network className="w-4 h-4 text-[#94A3B8] shrink-0 mt-0.5" />
                     <div>
-                      <strong className="text-[#E9EFE3]">Passive Scan Telemetry Ingestion:</strong> Paste firewall
-                      drops, IDS/IPS alerts, or upload <code className="text-[#C4E36C]">.pcap</code> header captures.
-                      <strong className="text-[#E9A34A]"> Defensive boundary:</strong> SentinelAI will only analyze
+                      <strong className="text-[#F3F4F6]">Passive Scan Telemetry Ingestion:</strong> Paste firewall
+                      drops, IDS/IPS alerts, or upload <code className="text-[#E11D48]">.pcap</code> header captures.
+                      <strong className="text-[#D8CF84]"> Defensive boundary:</strong> SentinelAI will only analyze
                       observed ingress alerts. SentinelAI will NOT launch offensive active network scans against targets.
                     </div>
                   </div>
 
                   {/* Firewall / IDS logs */}
                   <div>
-                    <label className="block text-xs font-medium text-[#A0AA9F] font-sans mb-1">
-                      Firewall / IDS Alert Logs <span className="text-[#6C776B] font-mono">(iptables, Suricata, Zeek)</span>
+                    <label className="block text-xs font-medium text-[#9CA3AF] font-sans mb-1">
+                      Firewall / IDS Alert Logs <span className="text-[#717684] font-mono">(iptables, Suricata, Zeek)</span>
                     </label>
                     <textarea
                       rows={5}
                       placeholder={`Nov 15 08:31:02 perimeter-fw kernel: [IPTABLES-DROP] IN=eth0 SRC=203.0.113.45 DST=10.0.0.15 PROTO=TCP SPT=54210 DPT=22 SYN\nNov 15 08:31:03 perimeter-fw kernel: [IPTABLES-DROP] IN=eth0 SRC=203.0.113.45 DST=10.0.0.15 PROTO=TCP SPT=54211 DPT=80 SYN\nNov 15 08:31:04 perimeter-fw kernel: [IPTABLES-DROP] IN=eth0 SRC=203.0.113.45 DST=10.0.0.15 PROTO=TCP SPT=54212 DPT=443 SYN`}
                       value={networkLogText}
                       onChange={(e) => setNetworkLogText(e.target.value)}
-                      className="w-full p-2.5 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#E9EFE3] placeholder-[#6C776B] focus:outline-none focus:border-[#C4E36C] leading-relaxed resize-y"
+                      className="w-full p-2.5 rounded-[3px] bg-[#121315] border border-[#383D47] text-xs font-mono text-[#F3F4F6] placeholder-[#717684] focus:outline-none focus:border-[#E11D48] leading-relaxed resize-y"
                     />
                   </div>
 
                   {/* Port Scan Manual Parameters */}
                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                     <div>
-                      <label className="block text-[11px] font-medium text-[#A0AA9F] font-sans mb-1">
+                      <label className="block text-[11px] font-medium text-[#9CA3AF] font-sans mb-1">
                         Scanner Source IP
                       </label>
                       <input
@@ -946,11 +946,11 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                         placeholder="203.0.113.45"
                         value={sourceIp}
                         onChange={(e) => setSourceIp(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#E9EFE3] focus:outline-none focus:border-[#C4E36C]"
+                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#121315] border border-[#383D47] text-xs font-mono text-[#F3F4F6] focus:outline-none focus:border-[#E11D48]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-[#A0AA9F] font-sans mb-1">
+                      <label className="block text-[11px] font-medium text-[#9CA3AF] font-sans mb-1">
                         Target Subnet / Host
                       </label>
                       <input
@@ -958,29 +958,29 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                         placeholder="10.0.0.0/24"
                         value={targetSubnet}
                         onChange={(e) => setTargetSubnet(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#E9EFE3] focus:outline-none focus:border-[#C4E36C]"
+                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#121315] border border-[#383D47] text-xs font-mono text-[#F3F4F6] focus:outline-none focus:border-[#E11D48]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-[#A0AA9F] font-sans mb-1">
-                        Scanned Ports <span className="text-[#6C776B]">(comma-sep)</span>
+                      <label className="block text-[11px] font-medium text-[#9CA3AF] font-sans mb-1">
+                        Scanned Ports <span className="text-[#717684]">(comma-sep)</span>
                       </label>
                       <input
                         type="text"
                         placeholder="22, 80, 443, 3389, 8080"
                         value={scannedPorts}
                         onChange={(e) => setScannedPorts(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#E9EFE3] focus:outline-none focus:border-[#C4E36C]"
+                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#121315] border border-[#383D47] text-xs font-mono text-[#F3F4F6] focus:outline-none focus:border-[#E11D48]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-[#A0AA9F] font-sans mb-1">
+                      <label className="block text-[11px] font-medium text-[#9CA3AF] font-sans mb-1">
                         Protocol
                       </label>
                       <select
                         value={protocol}
                         onChange={(e) => setProtocol(e.target.value as any)}
-                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#E9EFE3] focus:outline-none focus:border-[#C4E36C]"
+                        className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#121315] border border-[#383D47] text-xs font-mono text-[#F3F4F6] focus:outline-none focus:border-[#E11D48]"
                       >
                         <option value="TCP">TCP</option>
                         <option value="UDP">UDP</option>
@@ -991,20 +991,20 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
               )}
 
               {/* UNIVERSAL FILE EVIDENCE ATTACHMENT */}
-              <div className="pt-2 border-t border-[#394339]">
-                <label className="block text-xs font-medium text-[#A0AA9F] font-sans mb-1.5">
-                  Supporting Evidence File <span className="text-[#6C776B] font-mono">(Optional, max 10 MB)</span>
+              <div className="pt-2 border-t border-[#383D47]">
+                <label className="block text-xs font-medium text-[#9CA3AF] font-sans mb-1.5">
+                  Supporting Evidence File <span className="text-[#717684] font-mono">(Optional, max 10 MB)</span>
                 </label>
 
                 {selectedFile ? (
-                  <div className="p-3 rounded-[3px] bg-[#111512] border border-[#C4E36C]/50 flex items-center justify-between">
+                  <div className="p-3 rounded-[3px] bg-[#121315] border border-[#E11D48]/50 flex items-center justify-between">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <FileCode className="w-4 h-4 text-[#C4E36C] shrink-0" />
+                      <FileCode className="w-4 h-4 text-[#E11D48] shrink-0" />
                       <div className="min-w-0">
-                        <p className="text-xs font-mono font-semibold text-[#E9EFE3] truncate">
+                        <p className="text-xs font-mono font-semibold text-[#F3F4F6] truncate">
                           {selectedFile.name}
                         </p>
-                        <p className="text-[10px] font-mono text-[#A0AA9F]">
+                        <p className="text-[10px] font-mono text-[#9CA3AF]">
                           {(selectedFile.size / 1024).toFixed(1)} KB — Stored securely with 0o600 permissions
                         </p>
                       </div>
@@ -1012,7 +1012,7 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                     <button
                       type="button"
                       onClick={handleRemoveFile}
-                      className="px-2 py-1 rounded-[2px] bg-[#263027] hover:bg-[#394339] text-[#A0AA9F] hover:text-[#E9EFE3] text-xs font-mono"
+                      className="px-2 py-1 rounded-[2px] bg-[#282C34] hover:bg-[#383D47] text-[#9CA3AF] hover:text-[#F3F4F6] text-xs font-mono"
                     >
                       Remove
                     </button>
@@ -1020,13 +1020,13 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                 ) : (
                   <div
                     onClick={() => fileInputRef.current?.click()}
-                    className="p-4 rounded-[3px] border border-dashed border-[#394339] hover:border-[#C4E36C] bg-[#111512] hover:bg-[#151B16] transition-colors cursor-pointer text-center"
+                    className="p-4 rounded-[3px] border border-dashed border-[#383D47] hover:border-[#E11D48] bg-[#121315] hover:bg-[#16171A] transition-colors cursor-pointer text-center"
                   >
-                    <Upload className="w-5 h-5 text-[#A0AA9F] mx-auto mb-1.5" />
-                    <p className="text-xs font-sans text-[#E9EFE3]">
+                    <Upload className="w-5 h-5 text-[#9CA3AF] mx-auto mb-1.5" />
+                    <p className="text-xs font-sans text-[#F3F4F6]">
                       Click to upload forensic file or drag and drop
                     </p>
-                    <p className="text-[10px] font-mono text-[#6C776B] mt-0.5">
+                    <p className="text-[10px] font-mono text-[#717684] mt-0.5">
                       Accepts .eml, .msg, .pcap, .log, .csv, ransom notes, or suspicious binaries
                     </p>
                     <input
@@ -1045,35 +1045,35 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
           {step === 'preview' && parsingResult && (
             <div className="space-y-4">
               {/* Extraction Status Ribbon */}
-              <div className="p-3.5 rounded-[3px] bg-[#111512] border border-[#394339] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="p-3.5 rounded-[3px] bg-[#121315] border border-[#383D47] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <CheckCircle className="w-5 h-5 text-[#68B99A] shrink-0" />
+                  <CheckCircle className="w-5 h-5 text-[#E2E8F0] shrink-0" />
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-[#E9EFE3] font-sans">
+                      <span className="text-xs font-bold text-[#F3F4F6] font-sans">
                         Evidence Parsed Successfully
                       </span>
-                      <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-[2px] bg-[#263027] text-[#C4E36C] border border-[#394339]">
+                      <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-[2px] bg-[#282C34] text-[#E11D48] border border-[#383D47]">
                         {parsingResult.parser_version}
                       </span>
                     </div>
-                    <p className="text-[11px] font-mono text-[#A0AA9F]">
+                    <p className="text-[11px] font-mono text-[#9CA3AF]">
                       {parsingResult.summary}
                     </p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[11px] font-mono px-2 py-0.5 rounded-[2px] bg-[#263027] text-[#E9EFE3] border border-[#394339]">
+                  <span className="text-[11px] font-mono px-2 py-0.5 rounded-[2px] bg-[#282C34] text-[#F3F4F6] border border-[#383D47]">
                     {getObservableCount(parsingResult.observables, category, parsingResult.counts)} Observables Extracted
                   </span>
                 </div>
               </div>
 
               {/* Extracted Observables Grid */}
-              <div className="rounded-[3px] bg-[#111512] border border-[#394339] p-4 space-y-3">
-                <h4 className="text-xs font-semibold text-[#E9EFE3] uppercase font-mono tracking-wider flex items-center gap-1.5">
-                  <Layers className="w-3.5 h-3.5 text-[#C4E36C]" />
+              <div className="rounded-[3px] bg-[#121315] border border-[#383D47] p-4 space-y-3">
+                <h4 className="text-xs font-semibold text-[#F3F4F6] uppercase font-mono tracking-wider flex items-center gap-1.5">
+                  <Layers className="w-3.5 h-3.5 text-[#E11D48]" />
                   Extracted Security Observables
                 </h4>
 
@@ -1081,7 +1081,7 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                   {/* URLs (defanged) */}
                   {parsingResult.observables.urls.length > 0 && (
                     <div>
-                      <span className="text-[10px] font-mono text-[#A0AA9F] uppercase block mb-1">
+                      <span className="text-[10px] font-mono text-[#9CA3AF] uppercase block mb-1">
                         Defanged URLs ({parsingResult.observables.urls.length})
                       </span>
                       <div className="flex flex-wrap gap-1.5">
@@ -1089,14 +1089,14 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                           <span
                             key={i}
                             onClick={() => handleCopy(u)}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-[2px] bg-[#263027] border border-[#394339] text-[#E9EFE3] font-mono text-xs cursor-pointer hover:border-[#C4E36C]"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-[2px] bg-[#282C34] border border-[#383D47] text-[#F3F4F6] font-mono text-xs cursor-pointer hover:border-[#E11D48]"
                             title="Click to copy defanged URL"
                           >
                             <span className="truncate max-w-xs">{u}</span>
                             {copiedIndicator === u ? (
-                              <Check className="w-3 h-3 text-[#68B99A]" />
+                              <Check className="w-3 h-3 text-[#E2E8F0]" />
                             ) : (
-                              <Copy className="w-3 h-3 text-[#A0AA9F]" />
+                              <Copy className="w-3 h-3 text-[#9CA3AF]" />
                             )}
                           </span>
                         ))}
@@ -1107,14 +1107,14 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                   {/* Domains */}
                   {parsingResult.observables.domains.length > 0 && (
                     <div>
-                      <span className="text-[10px] font-mono text-[#A0AA9F] uppercase block mb-1">
+                      <span className="text-[10px] font-mono text-[#9CA3AF] uppercase block mb-1">
                         Domains ({parsingResult.observables.domains.length})
                       </span>
                       <div className="flex flex-wrap gap-1.5">
                         {parsingResult.observables.domains.map((d, i) => (
                           <span
                             key={i}
-                            className="px-2 py-0.5 rounded-[2px] bg-[#191F1A] border border-[#394339] text-[#C4E36C] font-mono text-xs"
+                            className="px-2 py-0.5 rounded-[2px] bg-[#181A1E] border border-[#383D47] text-[#E11D48] font-mono text-xs"
                           >
                             {d}
                           </span>
@@ -1127,7 +1127,7 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                   {(parsingResult.observables.ipv4_addresses.length > 0 ||
                     parsingResult.observables.ipv6_addresses.length > 0) && (
                     <div>
-                      <span className="text-[10px] font-mono text-[#A0AA9F] uppercase block mb-1">
+                      <span className="text-[10px] font-mono text-[#9CA3AF] uppercase block mb-1">
                         IP Addresses (
                         {parsingResult.observables.ipv4_addresses.length +
                           parsingResult.observables.ipv6_addresses.length}
@@ -1140,7 +1140,7 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                         ].map((ip, i) => (
                           <span
                             key={i}
-                            className="px-2 py-0.5 rounded-[2px] bg-[#191F1A] border border-[#394339] text-[#8CB8D8] font-mono text-xs"
+                            className="px-2 py-0.5 rounded-[2px] bg-[#181A1E] border border-[#383D47] text-[#94A3B8] font-mono text-xs"
                           >
                             {ip}
                           </span>
@@ -1152,7 +1152,7 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                   {/* File Hashes */}
                   {parsingResult.observables.file_hashes.length > 0 && (
                     <div>
-                      <span className="text-[10px] font-mono text-[#A0AA9F] uppercase block mb-1">
+                      <span className="text-[10px] font-mono text-[#9CA3AF] uppercase block mb-1">
                         File Hashes / SHA-256 ({parsingResult.observables.file_hashes.length})
                       </span>
                       <div className="space-y-1">
@@ -1160,13 +1160,13 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                           <div
                             key={i}
                             onClick={() => handleCopy(h)}
-                            className="flex items-center justify-between p-1.5 rounded-[2px] bg-[#191F1A] border border-[#394339] font-mono text-xs text-[#E9EFE3] cursor-pointer hover:border-[#C4E36C]"
+                            className="flex items-center justify-between p-1.5 rounded-[2px] bg-[#181A1E] border border-[#383D47] font-mono text-xs text-[#F3F4F6] cursor-pointer hover:border-[#E11D48]"
                           >
                             <span className="truncate">{h}</span>
                             {copiedIndicator === h ? (
-                              <Check className="w-3 h-3 text-[#68B99A] shrink-0" />
+                              <Check className="w-3 h-3 text-[#E2E8F0] shrink-0" />
                             ) : (
-                              <Copy className="w-3 h-3 text-[#A0AA9F] shrink-0" />
+                              <Copy className="w-3 h-3 text-[#9CA3AF] shrink-0" />
                             )}
                           </div>
                         ))}
@@ -1177,19 +1177,19 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                   {/* Attachments */}
                   {parsingResult.observables.attachments && parsingResult.observables.attachments.length > 0 && (
                     <div>
-                      <span className="text-[10px] font-mono text-[#A0AA9F] uppercase block mb-1">
+                      <span className="text-[10px] font-mono text-[#9CA3AF] uppercase block mb-1">
                         Email Attachments ({parsingResult.observables.attachments.length})
                       </span>
                       <div className="space-y-1">
                         {parsingResult.observables.attachments.map((att, i) => (
                           <div
                             key={i}
-                            className="flex items-center justify-between p-1.5 rounded-[2px] bg-[#191F1A] border border-[#394339] font-mono text-xs text-[#E9EFE3]"
+                            className="flex items-center justify-between p-1.5 rounded-[2px] bg-[#181A1E] border border-[#383D47] font-mono text-xs text-[#F3F4F6]"
                           >
                             <span className="truncate">
                               {att.filename} ({(att.size_bytes / 1024).toFixed(1)} KB)
                             </span>
-                            <span className="text-[10px] text-[#A0AA9F] truncate max-w-xs">{att.sha256}</span>
+                            <span className="text-[10px] text-[#9CA3AF] truncate max-w-xs">{att.sha256}</span>
                           </div>
                         ))}
                       </div>
@@ -1199,14 +1199,14 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                   {/* Accounts / Users */}
                   {parsingResult.observables.targeted_accounts.length > 0 && (
                     <div>
-                      <span className="text-[10px] font-mono text-[#A0AA9F] uppercase block mb-1">
+                      <span className="text-[10px] font-mono text-[#9CA3AF] uppercase block mb-1">
                         Targeted User Accounts ({parsingResult.observables.targeted_accounts.length})
                       </span>
                       <div className="flex flex-wrap gap-1.5">
                         {parsingResult.observables.targeted_accounts.map((acc, i) => (
                           <span
                             key={i}
-                            className="px-2 py-0.5 rounded-[2px] bg-[#191F1A] border border-[#394339] text-[#F06464] font-mono text-xs font-semibold"
+                            className="px-2 py-0.5 rounded-[2px] bg-[#181A1E] border border-[#383D47] text-[#F16B7A] font-mono text-xs font-semibold"
                           >
                             {acc}
                           </span>
@@ -1218,14 +1218,14 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                   {/* Scanned Ports */}
                   {parsingResult.observables.targeted_ports.length > 0 && (
                     <div>
-                      <span className="text-[10px] font-mono text-[#A0AA9F] uppercase block mb-1">
+                      <span className="text-[10px] font-mono text-[#9CA3AF] uppercase block mb-1">
                         Scanned Ports ({parsingResult.observables.targeted_ports.length})
                       </span>
                       <div className="flex flex-wrap gap-1.5">
                         {parsingResult.observables.targeted_ports.map((p, i) => (
                           <span
                             key={i}
-                            className="px-2 py-0.5 rounded-[2px] bg-[#191F1A] border border-[#394339] text-[#E9A34A] font-mono text-xs"
+                            className="px-2 py-0.5 rounded-[2px] bg-[#181A1E] border border-[#383D47] text-[#D8CF84] font-mono text-xs"
                           >
                             Port {p}
                           </span>
@@ -1240,13 +1240,13 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {parsingResult.observables.crypto_addresses.length > 0 && (
                         <div>
-                          <span className="text-[10px] font-mono text-[#A0AA9F] uppercase block mb-1">
+                          <span className="text-[10px] font-mono text-[#9CA3AF] uppercase block mb-1">
                             Extortion Wallets ({parsingResult.observables.crypto_addresses.length})
                           </span>
                           {parsingResult.observables.crypto_addresses.map((w, i) => (
                             <div
                               key={i}
-                              className="p-1 rounded-[2px] bg-[#191F1A] border border-[#394339] font-mono text-xs text-[#E9A34A] truncate"
+                              className="p-1 rounded-[2px] bg-[#181A1E] border border-[#383D47] font-mono text-xs text-[#D8CF84] truncate"
                             >
                               {w}
                             </div>
@@ -1255,13 +1255,13 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                       )}
                       {parsingResult.observables.onion_addresses.length > 0 && (
                         <div>
-                          <span className="text-[10px] font-mono text-[#A0AA9F] uppercase block mb-1">
+                          <span className="text-[10px] font-mono text-[#9CA3AF] uppercase block mb-1">
                             Tor Payment Portals ({parsingResult.observables.onion_addresses.length})
                           </span>
                           {parsingResult.observables.onion_addresses.map((on, i) => (
                             <div
                               key={i}
-                              className="p-1 rounded-[2px] bg-[#191F1A] border border-[#394339] font-mono text-xs text-[#F06464] truncate"
+                              className="p-1 rounded-[2px] bg-[#181A1E] border border-[#383D47] font-mono text-xs text-[#F16B7A] truncate"
                             >
                               {on}
                             </div>
@@ -1275,41 +1275,41 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
 
               {/* Static Analysis Results (if file uploaded) */}
               {parsingResult.static_analysis && (
-                <div className="rounded-[3px] bg-[#111512] border border-[#394339] p-4 space-y-2.5">
-                  <h4 className="text-xs font-semibold text-[#E9EFE3] uppercase font-mono tracking-wider flex items-center gap-1.5">
-                    <Cpu className="w-3.5 h-3.5 text-[#8CB8D8]" />
+                <div className="rounded-[3px] bg-[#121315] border border-[#383D47] p-4 space-y-2.5">
+                  <h4 className="text-xs font-semibold text-[#F3F4F6] uppercase font-mono tracking-wider flex items-center gap-1.5">
+                    <Cpu className="w-3.5 h-3.5 text-[#94A3B8]" />
                     Safe Static File Analysis
                   </h4>
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-mono">
-                    <div className="p-2 rounded-[2px] bg-[#191F1A] border border-[#394339]">
-                      <span className="text-[10px] text-[#A0AA9F] block">Detected Type</span>
-                      <span className="text-[#E9EFE3] font-bold">
+                    <div className="p-2 rounded-[2px] bg-[#181A1E] border border-[#383D47]">
+                      <span className="text-[10px] text-[#9CA3AF] block">Detected Type</span>
+                      <span className="text-[#F3F4F6] font-bold">
                         {parsingResult.static_analysis.file_type}
                       </span>
                     </div>
-                    <div className="p-2 rounded-[2px] bg-[#191F1A] border border-[#394339]">
-                      <span className="text-[10px] text-[#A0AA9F] block">Shannon Entropy</span>
+                    <div className="p-2 rounded-[2px] bg-[#181A1E] border border-[#383D47]">
+                      <span className="text-[10px] text-[#9CA3AF] block">Shannon Entropy</span>
                       <span
                         className={`font-bold ${
                           parsingResult.static_analysis.is_packed_or_encrypted
-                            ? 'text-[#F06464]'
-                            : 'text-[#68B99A]'
+                            ? 'text-[#F16B7A]'
+                            : 'text-[#E2E8F0]'
                         }`}
                       >
                         {parsingResult.static_analysis.entropy.toFixed(2)} / 8.00{' '}
                         {parsingResult.static_analysis.is_packed_or_encrypted && '(Packed/Encrypted)'}
                       </span>
                     </div>
-                    <div className="p-2 rounded-[2px] bg-[#191F1A] border border-[#394339]">
-                      <span className="text-[10px] text-[#A0AA9F] block">Executable Bits</span>
-                      <span className="text-[#E9EFE3] font-bold">
+                    <div className="p-2 rounded-[2px] bg-[#181A1E] border border-[#383D47]">
+                      <span className="text-[10px] text-[#9CA3AF] block">Executable Bits</span>
+                      <span className="text-[#F3F4F6] font-bold">
                         {parsingResult.static_analysis.is_executable ? 'YES (Binary)' : 'No (Data/Text)'}
                       </span>
                     </div>
                   </div>
 
-                  <p className="text-[10px] font-mono text-[#E9A34A] flex items-center gap-1">
+                  <p className="text-[10px] font-mono text-[#D8CF84] flex items-center gap-1">
                     <AlertCircle className="w-3 h-3 shrink-0" />
                     {parsingResult.static_analysis.limitation_notice}
                   </p>
@@ -1318,11 +1318,11 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
 
               {/* Guidance & Suggestions */}
               {parsingResult.guidance.length > 0 && (
-                <div className="p-3 rounded-[3px] bg-[#263027] border border-[#394339] space-y-1">
-                  <span className="text-[10px] font-mono text-[#C4E36C] uppercase font-bold block">
+                <div className="p-3 rounded-[3px] bg-[#282C34] border border-[#383D47] space-y-1">
+                  <span className="text-[10px] font-mono text-[#E11D48] uppercase font-bold block">
                     Forensic Guidance & Investigation Recommendations
                   </span>
-                  <ul className="text-xs text-[#E9EFE3] font-sans space-y-0.5 list-disc list-inside">
+                  <ul className="text-xs text-[#F3F4F6] font-sans space-y-0.5 list-disc list-inside">
                     {parsingResult.guidance.map((g, i) => (
                       <li key={i}>{g}</li>
                     ))}
@@ -1331,18 +1331,18 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
               )}
 
               {/* Dispatch Controls: Custom ID and Test Flag */}
-              <div className="pt-2 border-t border-[#394339] space-y-3">
+              <div className="pt-2 border-t border-[#383D47] space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-[#A0AA9F] font-sans mb-1">
-                      Custom Investigation Identifier <span className="text-[#6C776B] font-mono">(Optional)</span>
+                    <label className="block text-xs font-medium text-[#9CA3AF] font-sans mb-1">
+                      Custom Investigation Identifier <span className="text-[#717684] font-mono">(Optional)</span>
                     </label>
                     <input
                       type="text"
                       placeholder="e.g. inv-20261115-phish-01"
                       value={customId}
                       onChange={(e) => setCustomId(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#111512] border border-[#394339] text-xs font-mono text-[#E9EFE3] placeholder-[#6C776B] focus:outline-none focus:border-[#C4E36C]"
+                      className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#121315] border border-[#383D47] text-xs font-mono text-[#F3F4F6] placeholder-[#717684] focus:outline-none focus:border-[#E11D48]"
                     />
                   </div>
 
@@ -1352,16 +1352,16 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                         type="checkbox"
                         checked={isTest}
                         onChange={(e) => setIsTest(e.target.checked)}
-                        className="rounded-[2px] bg-[#111512] border-[#394339] text-[#C4E36C] focus:ring-0 w-4 h-4 cursor-pointer"
+                        className="rounded-[2px] bg-[#121315] border-[#383D47] text-[#E11D48] focus:ring-0 w-4 h-4 cursor-pointer"
                       />
-                      <span className="text-xs font-mono text-[#E9EFE3]">
-                        Mark as Test / Simulation Data (<code className="text-[#C4E36C]">is_test = true</code>)
+                      <span className="text-xs font-mono text-[#F3F4F6]">
+                        Mark as Test / Simulation Data (<code className="text-[#E11D48]">is_test = true</code>)
                       </span>
                     </label>
                   </div>
                 </div>
 
-                <p className="text-[10px] font-mono text-[#6C776B]">
+                <p className="text-[10px] font-mono text-[#717684]">
                   Test investigations are quarantined from operational SOC queues and do not contaminate production metrics.
                 </p>
               </div>
@@ -1370,13 +1370,13 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
         </div>
 
         {/* Modal Action Footer */}
-        <div className="px-5 py-3 border-t border-[#394339] bg-[#111512] flex items-center justify-between shrink-0">
+        <div className="px-5 py-3 border-t border-[#383D47] bg-[#121315] flex items-center justify-between shrink-0">
           {step === 'input' ? (
             <>
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3.5 py-1.5 rounded-[3px] bg-[#263027] border border-[#394339] text-xs text-[#E9EFE3] hover:bg-[#222B23] transition-colors"
+                className="px-3.5 py-1.5 rounded-[3px] bg-[#282C34] border border-[#383D47] text-xs text-[#F3F4F6] hover:bg-[#202328] transition-colors"
               >
                 Cancel
               </button>
@@ -1384,11 +1384,11 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                 type="button"
                 onClick={handleAnalyze}
                 disabled={isAnalyzing}
-                className="px-4 py-1.5 rounded-[3px] bg-[#C4E36C] hover:bg-[#D4EE85] text-[#111512] font-semibold text-xs flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                className="px-4 py-1.5 rounded-[3px] bg-[#E11D48] hover:bg-[#F43F5E] text-white font-semibold text-xs flex items-center gap-1.5 transition-colors disabled:opacity-50"
               >
                 {isAnalyzing ? (
                   <>
-                    <div className="w-3 h-3 border-2 border-[#111512] border-t-transparent rounded-full animate-spin" />
+                    <div className="w-3 h-3 border-2 border-[#121315] border-t-transparent rounded-full animate-spin" />
                     <span>Extracting Observables...</span>
                   </>
                 ) : (
@@ -1405,7 +1405,7 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                 type="button"
                 onClick={() => setStep('input')}
                 disabled={isDispatching}
-                className="px-3 py-1.5 rounded-[3px] bg-[#263027] border border-[#394339] text-xs text-[#E9EFE3] hover:bg-[#222B23] flex items-center gap-1 transition-colors"
+                className="px-3 py-1.5 rounded-[3px] bg-[#282C34] border border-[#383D47] text-xs text-[#F3F4F6] hover:bg-[#202328] flex items-center gap-1 transition-colors"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Modify Evidence</span>
@@ -1414,7 +1414,7 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
                 type="button"
                 onClick={handleDispatch}
                 disabled={isDispatching}
-                className="px-4 py-1.5 rounded-[3px] bg-[#C4E36C] hover:bg-[#D4EE85] text-[#111512] font-semibold text-xs flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                className="px-4 py-1.5 rounded-[3px] bg-[#E11D48] hover:bg-[#F43F5E] text-white font-semibold text-xs flex items-center gap-1.5 transition-colors disabled:opacity-50"
               >
                 <Play className="w-3 h-3 fill-current" />
                 <span>{isDispatching ? 'Dispatching to Pipeline...' : 'Dispatch Investigation'}</span>

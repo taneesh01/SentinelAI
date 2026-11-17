@@ -25,6 +25,7 @@ from backend.app.ingestion.schemas import (
     ExtractedHeader,
     ExtractedObservables,
 )
+from backend.app.ingestion.storage import quarantine_file
 
 # Regex patterns for observables
 URL_REGEX = re.compile(
@@ -175,6 +176,8 @@ def parse_phishing_evidence(
     filename: str | None = None,
     urls: list[str] | None = None,
     context: dict[str, Any] | None = None,
+    uploader: str = "system",
+    quarantine_dir: str | None = None,
 ) -> EvidenceParsingResult:
     """Unified parser for phishing incident evidence."""
     context = context or {}
@@ -187,6 +190,7 @@ def parse_phishing_evidence(
     headers_dict: dict[str, str] = {}
     body_text: str = ""
     attachments: list[AttachmentMetadata] = []
+    quarantined_record: dict[str, Any] | None = None
 
     # Fallback to context urls if urls not explicitly passed
     if not urls and context.get("urls"):
@@ -205,6 +209,22 @@ def parse_phishing_evidence(
         evidence_source = "file_upload"
     else:
         evidence_source = "pasted_text"
+
+    # Safely quarantine raw uploaded evidence bytes (.eml / .msg) without host execution
+    if has_raw_bytes and raw_bytes is not None:
+        try:
+            quarantined_record = quarantine_file(
+                file_bytes=raw_bytes,
+                original_filename=filename or "uploaded_email.eml",
+                uploader=uploader,
+                quarantine_dir=quarantine_dir,
+            )
+            guidance.append(
+                f"Uploaded evidence file '{filename or 'uploaded_email.eml'}' ({len(raw_bytes)} bytes) "
+                f"quarantined safely as {quarantined_record['sha256'][:16]}... for cryptographic byte verification."
+            )
+        except Exception as e:
+            warnings.append(f"Email file quarantine warning: {str(e)}")
 
     # Check for Outlook .msg format
     if raw_bytes and len(raw_bytes) >= 8 and raw_bytes[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
@@ -306,8 +326,14 @@ def parse_phishing_evidence(
         for k, v in headers_dict.items()
     ]
 
-    # File hashes from attachments
+    # File hashes: quarantined uploaded .eml SHA-256 first (when file-backed), followed by attachment SHA-256s
     attachment_hashes = [a.sha256 for a in attachments if a.sha256]
+    file_hashes: list[str] = []
+    if quarantined_record and quarantined_record.get("sha256"):
+        file_hashes.append(quarantined_record["sha256"])
+    for ah in attachment_hashes:
+        if ah not in file_hashes:
+            file_hashes.append(ah)
 
     # Consolidated indicators for downstream graph specialists
     indicators: list[str] = []
@@ -324,7 +350,7 @@ def parse_phishing_evidence(
         email_senders=list(set(senders)),
         email_recipients=list(set(recipients)),
         email_subjects=list(set(subjects)),
-        file_hashes=attachment_hashes,
+        file_hashes=file_hashes,
         headers=headers_list,
         attachments=attachments,
         indicators=list(set(indicators)),
@@ -384,6 +410,11 @@ def parse_phishing_evidence(
         "headers_summary": {k: v[:200] for k, v in list(headers_dict.items())[:10]},
         "evidence_preview": (body_text[:1000] + ("..." if len(body_text) > 1000 else "")) if body_text else "",
     }
+    if quarantined_record:
+        normalized_payload["quarantine_record"] = quarantined_record
+        normalized_payload["quarantine_path"] = quarantined_record.get("quarantine_path")
+        normalized_payload["file_sha256"] = quarantined_record.get("sha256")
+        normalized_payload["file_size_bytes"] = quarantined_record.get("size_bytes")
 
     status = "success" if (defanged_urls or unique_domains or senders or attachments) else "warning"
     if status == "warning":

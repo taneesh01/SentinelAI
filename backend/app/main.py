@@ -30,6 +30,7 @@ from backend.app.api.ingest import (
     router as ingest_router,
 )
 from backend.app.api.investigations import router as investigations_router
+from backend.app.api.metrics import router as metrics_router
 from backend.app.api.stats import router as stats_router
 from backend.app.api.users import router as users_router
 from backend.app.audit.store import DEFAULT_AUDIT_DB_PATH, create_audit_connection
@@ -113,6 +114,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     # 0. Reset shutdown state on startup (§6.1)
     set_shutting_down(False)
+    from backend.app.execution.admission import get_admission_controller, reset_admission_controller
+    reset_admission_controller()
 
     # 1. Establish process exclusivity (§6.1, T11-API9)
     try:
@@ -134,15 +137,25 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             init_registry_db(conn)
             from backend.app.ingestion.evidence_store import ensure_evidence_table
             ensure_evidence_table(conn)
+            from backend.app.ingestion.buffer import ensure_ingestion_buffer_table
+            ensure_ingestion_buffer_table(conn)
         finally:
             conn.close()
 
         # 3c. Initialize shared graph with configured checkpointer
-        from backend.app.graph.service import reset_shared_graph
+        from backend.app.graph.service import get_shared_checkpointer, reset_shared_graph
         reset_shared_graph()
 
         # 4. Deterministic startup reconciliation sweep (§6.3)
         reconcile_startup_claims(db_path)
+
+        # 4b. Reconcile in-flight ingestion buffer records
+        conn = create_audit_connection(db_path)
+        try:
+            from backend.app.ingestion.buffer import reconcile_ingestion_buffer
+            reconcile_ingestion_buffer(conn, checkpointer=get_shared_checkpointer())
+        finally:
+            conn.close()
 
         # 5. Bootstrap administrator account (§4.4)
         bootstrap_admin(
@@ -172,11 +185,28 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                     settings.ollama_model,
                 )
 
+        # 5c. Initialize observability metrics on startup
+        from backend.app.observability.metrics import (
+            APP_READINESS,
+            APP_STARTUP_TOTAL,
+            DB_CONNECTED,
+        )
+        APP_STARTUP_TOTAL.inc()
+        APP_READINESS.set(1.0)
+        DB_CONNECTED.set(1.0)
+
         yield
 
     finally:
         # 6. Stop accepting new execution work
         set_shutting_down(True)
+        get_admission_controller().shutdown()
+        from backend.app.observability.metrics import (
+            APP_READINESS,
+            APP_SHUTDOWN_TOTAL,
+        )
+        APP_SHUTDOWN_TOTAL.inc()
+        APP_READINESS.set(0.0)
 
         # 7. Graceful shutdown: wait up to shutdown_timeout_seconds for active tasks (§6.1)
         if _active_execution_tasks:
@@ -216,6 +246,8 @@ def create_app() -> FastAPI:
     )
 
     # Middleware registration
+    from backend.app.observability.middleware import CorrelationMiddleware
+    app_instance.add_middleware(CorrelationMiddleware)
     app_instance.add_middleware(SecurityHeadersMiddleware)
     app_instance.add_middleware(BodySizeLimitMiddleware)
     app_instance.add_middleware(
@@ -235,6 +267,7 @@ def create_app() -> FastAPI:
     app_instance.include_router(approvals_router)
     app_instance.include_router(audit_router)
     app_instance.include_router(stats_router)
+    app_instance.include_router(metrics_router)
 
     # Mount production frontend if dist directory exists
     frontend_dist = os.path.abspath(
@@ -248,7 +281,40 @@ def create_app() -> FastAPI:
         """Preserved health route accessible without authentication (P11-I10, T11-RBAC1)."""
         cfg = get_settings()
         from backend.app.llm.metrics import get_inference_metrics
+        from backend.app.llm.circuit_breaker import get_circuit_breaker
+        from backend.app.execution.admission import get_admission_controller
+
         metrics = get_inference_metrics()
+        cb = get_circuit_breaker()
+        adm = get_admission_controller()
+        adm_stats = adm.snapshot_metrics()
+
+        db_path = cfg.audit_db_path or DEFAULT_AUDIT_DB_PATH
+        db_ok = True
+        try:
+            conn = create_audit_connection(db_path)
+            conn.execute("SELECT 1;").fetchone()
+            conn.close()
+        except Exception:
+            db_ok = False
+
+        subsystems = {
+            "database": {"status": "ok" if db_ok else "unreachable"},
+            "admission": {
+                "status": "ok" if not adm_stats["is_shutting_down"] else "shutting_down",
+                "active": adm_stats["active"],
+                "queued": adm_stats["queued"],
+                "capacity_utilization": adm_stats["capacity_utilization"],
+            },
+            "circuit_breaker": {
+                "state": cb.state.value,
+                "status": "ok" if cb.state.value == "CLOSED" else "degraded",
+            },
+            "llm": {
+                "status": "ok" if cb.state.value == "CLOSED" and metrics.readiness.is_connected else "degraded",
+            },
+        }
+
         return {
             "status": "ok",
             "app_env": cfg.app_env,
@@ -256,6 +322,50 @@ def create_app() -> FastAPI:
             "checkpointer_backend": cfg.checkpointer_backend,
             "phase": "11",
             "llm_readiness": metrics.readiness.to_dict(),
+            "subsystems": subsystems,
+        }
+
+    @app_instance.get("/ready")
+    def ready(response: Response) -> dict:
+        """Readiness probe communicating whether application can safely accept new submissions."""
+        cfg = get_settings()
+        from backend.app.execution.admission import get_admission_controller
+        from backend.app.llm.circuit_breaker import get_circuit_breaker
+
+        adm = get_admission_controller()
+        adm_stats = adm.snapshot_metrics()
+        cb = get_circuit_breaker()
+
+        db_path = cfg.audit_db_path or DEFAULT_AUDIT_DB_PATH
+        db_ok = True
+        try:
+            conn = create_audit_connection(db_path)
+            conn.execute("SELECT 1;").fetchone()
+            conn.close()
+        except Exception:
+            db_ok = False
+
+        if not db_ok:
+            response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+            return {"ready": False, "reason": "DATABASE_UNAVAILABLE"}
+
+        if adm_stats["is_shutting_down"]:
+            response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+            return {"ready": False, "reason": "SHUTTING_DOWN"}
+
+        if adm_stats["admitted"] >= adm_stats["max_admitted"]:
+            response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+            return {"ready": False, "reason": "QUEUE_SATURATED"}
+
+        # Note: If Ollama circuit breaker is OPEN, application remains ready to buffer submissions
+        # and execute degraded investigations without marking process unready.
+        llm_status = "degraded" if cb.state.value != "CLOSED" else "operational"
+        return {
+            "ready": True,
+            "llm_status": llm_status,
+            "circuit_breaker": cb.state.value,
+            "active_investigations": adm_stats["active"],
+            "queued_investigations": adm_stats["queued"],
         }
 
     return app_instance

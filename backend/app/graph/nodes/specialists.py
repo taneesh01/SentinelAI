@@ -29,7 +29,16 @@ from backend.app.llm.prompts import (
     detect_injection_indicators,
     format_untrusted_tool_result,
 )
-from backend.app.llm.timeout import DeadlineTracker
+from backend.app.llm.retry import (
+    execute_with_retry,
+    get_investigation_retry_tracker,
+)
+from backend.app.llm.timeout import (
+    DeadlineTracker,
+    InvestigationDeadlineTracker,
+    INVESTIGATION_DEADLINE_SECONDS,
+    SPECIALIST_DEADLINE_SECONDS,
+)
 from backend.app.llm.tools import (
     execute_tool_call,
     get_ollama_tool_definitions,
@@ -41,7 +50,7 @@ from backend.app.state.schemas import (
 )
 
 # Budget & boundary constants
-SPECIALIST_DEADLINE_SECONDS: float = 300.0
+# SPECIALIST_DEADLINE_SECONDS imported from backend.app.llm.timeout (90.0s)
 LLM_CALL_TIMEOUT_SECONDS: float = 120.0
 MAX_TOOL_CALLS: int = 5
 MAX_SCHEMA_RETRIES: int = 2
@@ -174,6 +183,11 @@ def _run_specialist(
 ) -> dict[str, Any]:
     """Execute specialist reasoning loop under timeout, budget, and tool constraints."""
     investigation_id = state.get("investigation_id", "inv-default")
+    try:
+        from backend.app.observability.context import set_investigation_id
+        set_investigation_id(investigation_id)
+    except Exception:
+        pass
     raw_payload = state.get("raw_payload", {})
     event_type = state.get("event_type", "unknown")
 
@@ -184,7 +198,88 @@ def _run_specialist(
     )
     detected_injections = detect_injection_indicators(payload_str)
 
+    # Phase 14.3.3: Deadlines and retry tracking
+    inv_deadline = InvestigationDeadlineTracker(
+        start_utc=state.get("investigation_start_utc"),
+        deadline_utc=state.get("investigation_deadline_utc"),
+        deadline_seconds=INVESTIGATION_DEADLINE_SECONDS,
+    )
     deadline = DeadlineTracker(SPECIALIST_DEADLINE_SECONDS)
+    existing_retries = state.get("transport_retries") or []
+    retry_tracker = get_investigation_retry_tracker(
+        investigation_id,
+        initial_retries=len(existing_retries),
+    )
+    node_retry_records: list[dict[str, Any]] = []
+
+    def _call_with_transport_retry(
+        call_messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]] | None,
+        format_json: bool,
+        caller: str,
+        num_predict: int = 384,
+    ) -> dict[str, Any]:
+        def op(rem_time: float) -> dict[str, Any]:
+            call_to = min(LLM_CALL_TIMEOUT_SECONDS, rem_time)
+            return call_ollama_chat(
+                messages=call_messages,
+                tools=tools,
+                format_json=format_json,
+                timeout=call_to,
+                num_predict=num_predict,
+                caller=caller,
+            )
+
+        result, records = execute_with_retry(
+            operation=op,
+            caller=caller,
+            investigation_id=investigation_id,
+            deadline_tracker=deadline,
+            investigation_deadline_tracker=inv_deadline,
+            retry_tracker=retry_tracker,
+        )
+        node_retry_records.extend(records)
+        return result
+
+    def _handle_call_error(exc: Exception, phase_name: str) -> dict[str, Any]:
+        if inv_deadline.expired:
+            fb_type = FALLBACK_DEADLINE_EXCEEDED
+            fb_reason = (
+                f"Investigation deadline of {INVESTIGATION_DEADLINE_SECONDS}s exceeded "
+                f"after {inv_deadline.elapsed:.1f}s"
+            )
+        elif deadline.expired:
+            fb_type = FALLBACK_DEADLINE_EXCEEDED
+            fb_reason = (
+                f"Specialist deadline of {SPECIALIST_DEADLINE_SECONDS}s exceeded "
+                f"after {deadline.elapsed:.1f}s"
+            )
+        elif isinstance(exc, (socket.timeout, TimeoutError)):
+            fb_type = FALLBACK_LLM_CALL_TIMEOUT
+            if "timed out after" in str(exc):
+                fb_reason = str(exc)
+            else:
+                fb_reason = f"LLM call timed out during {phase_name}: {exc}"
+        else:
+            fb_type = FALLBACK_LLM_CONNECTION_ERROR
+            fb_reason = f"LLM communication failed: {type(exc).__name__}: {exc}"
+
+        return {
+            "findings": [
+                _make_fallback_finding(
+                    specialist_type=specialist_type,
+                    investigation_id=investigation_id,
+                    fallback_type=fb_type,
+                    fallback_reason=fb_reason,
+                    partial_tool_results={"completed_tools": collected_tool_metadata}
+                    if collected_tool_metadata
+                    else None,
+                    detected_injections=detected_injections,
+                )
+            ],
+            "transport_retries": node_retry_records,
+        }
+
     collected_tool_metadata: list[dict[str, Any]] = []
 
     investigation_context = {
@@ -200,6 +295,25 @@ def _run_specialist(
 
     # Step 1: Tool-calling reasoning loop (up to MAX_TOOL_CALLS)
     while tool_call_count < MAX_TOOL_CALLS:
+        if inv_deadline.expired:
+            return {
+                "findings": [
+                    _make_fallback_finding(
+                        specialist_type=specialist_type,
+                        investigation_id=investigation_id,
+                        fallback_type=FALLBACK_DEADLINE_EXCEEDED,
+                        fallback_reason=(
+                            f"Investigation deadline of {INVESTIGATION_DEADLINE_SECONDS}s exceeded "
+                            f"after {inv_deadline.elapsed:.1f}s"
+                        ),
+                        partial_tool_results={"completed_tools": collected_tool_metadata}
+                        if collected_tool_metadata
+                        else None,
+                        detected_injections=detected_injections,
+                    )
+                ],
+                "transport_retries": node_retry_records,
+            }
         if deadline.expired:
             return {
                 "findings": [
@@ -216,56 +330,19 @@ def _run_specialist(
                         else None,
                         detected_injections=detected_injections,
                     )
-                ]
+                ],
+                "transport_retries": node_retry_records,
             }
-
-        call_timeout = min(LLM_CALL_TIMEOUT_SECONDS, deadline.remaining)
 
         try:
-            response = call_ollama_chat(
-                messages=messages,
+            response = _call_with_transport_retry(
+                call_messages=messages,
                 tools=tool_definitions,
                 format_json=False,
-                timeout=call_timeout,
-                num_predict=384,
                 caller=specialist_type,
             )
-        except (socket.timeout, TimeoutError):
-            if deadline.expired:
-                fb_type = FALLBACK_DEADLINE_EXCEEDED
-                fb_reason = f"Specialist deadline of {SPECIALIST_DEADLINE_SECONDS}s exceeded"
-            else:
-                fb_type = FALLBACK_LLM_CALL_TIMEOUT
-                fb_reason = f"LLM call timed out after {call_timeout:.0f}s"
-            return {
-                "findings": [
-                    _make_fallback_finding(
-                        specialist_type=specialist_type,
-                        investigation_id=investigation_id,
-                        fallback_type=fb_type,
-                        fallback_reason=fb_reason,
-                        partial_tool_results={"completed_tools": collected_tool_metadata}
-                        if collected_tool_metadata
-                        else None,
-                        detected_injections=detected_injections,
-                    )
-                ]
-            }
-        except (ConnectionRefusedError, OSError, RuntimeError) as exc:
-            return {
-                "findings": [
-                    _make_fallback_finding(
-                        specialist_type=specialist_type,
-                        investigation_id=investigation_id,
-                        fallback_type=FALLBACK_LLM_CONNECTION_ERROR,
-                        fallback_reason=f"LLM communication failed: {type(exc).__name__}: {exc}",
-                        partial_tool_results={"completed_tools": collected_tool_metadata}
-                        if collected_tool_metadata
-                        else None,
-                        detected_injections=detected_injections,
-                    )
-                ]
-            }
+        except Exception as exc:
+            return _handle_call_error(exc, "tool reasoning loop")
 
         msg = response.get("message", {})
         tool_calls = msg.get("tool_calls")
@@ -275,23 +352,26 @@ def _run_specialist(
             for tc in tool_calls:
                 if tool_call_count >= MAX_TOOL_CALLS:
                     break
-                if deadline.expired:
+                if inv_deadline.expired or deadline.expired:
+                    reason = (
+                        f"Investigation deadline of {INVESTIGATION_DEADLINE_SECONDS}s exceeded"
+                        if inv_deadline.expired
+                        else f"Specialist deadline of {SPECIALIST_DEADLINE_SECONDS}s exceeded"
+                    )
                     return {
                         "findings": [
                             _make_fallback_finding(
                                 specialist_type=specialist_type,
                                 investigation_id=investigation_id,
                                 fallback_type=FALLBACK_DEADLINE_EXCEEDED,
-                                fallback_reason=(
-                                    f"Specialist deadline of {SPECIALIST_DEADLINE_SECONDS}s exceeded "
-                                    f"during tool execution after {deadline.elapsed:.1f}s"
-                                ),
+                                fallback_reason=f"{reason} during tool execution",
                                 partial_tool_results={"completed_tools": collected_tool_metadata}
                                 if collected_tool_metadata
                                 else None,
                                 detected_injections=detected_injections,
                             )
-                        ]
+                        ],
+                        "transport_retries": node_retry_records,
                     }
                 fn = tc.get("function", {})
                 tool_name = fn.get("name", "")
@@ -317,74 +397,40 @@ def _run_specialist(
 
     # Step 2: Handle tool-call cap reached without final content
     if final_content is None or tool_call_count >= MAX_TOOL_CALLS:
-        if deadline.expired:
+        if inv_deadline.expired or deadline.expired:
+            reason = (
+                f"Investigation deadline of {INVESTIGATION_DEADLINE_SECONDS}s exceeded"
+                if inv_deadline.expired
+                else f"Specialist deadline of {SPECIALIST_DEADLINE_SECONDS}s exceeded"
+            )
             return {
                 "findings": [
                     _make_fallback_finding(
                         specialist_type=specialist_type,
                         investigation_id=investigation_id,
                         fallback_type=FALLBACK_DEADLINE_EXCEEDED,
-                        fallback_reason=(
-                            f"Specialist deadline of {SPECIALIST_DEADLINE_SECONDS}s exceeded "
-                            f"after {deadline.elapsed:.1f}s"
-                        ),
+                        fallback_reason=reason,
                         partial_tool_results={"completed_tools": collected_tool_metadata}
                         if collected_tool_metadata
                         else None,
                         detected_injections=detected_injections,
                     )
-                ]
+                ],
+                "transport_retries": node_retry_records,
             }
 
-        call_timeout = min(LLM_CALL_TIMEOUT_SECONDS, deadline.remaining)
         messages.append({"role": "user", "content": build_tool_cap_final_prompt()})
 
         try:
-            cap_response = call_ollama_chat(
-                messages=messages,
+            cap_response = _call_with_transport_retry(
+                call_messages=messages,
                 tools=None,
                 format_json=True,
-                timeout=call_timeout,
-                num_predict=384,
                 caller=f"{specialist_type}_cap",
             )
             final_content = cap_response.get("message", {}).get("content", "")
-        except (socket.timeout, TimeoutError):
-            if deadline.expired:
-                fb_type = FALLBACK_DEADLINE_EXCEEDED
-                fb_reason = f"Specialist deadline of {SPECIALIST_DEADLINE_SECONDS}s exceeded"
-            else:
-                fb_type = FALLBACK_LLM_CALL_TIMEOUT
-                fb_reason = f"Final synthesis LLM call timed out after {call_timeout:.0f}s"
-            return {
-                "findings": [
-                    _make_fallback_finding(
-                        specialist_type=specialist_type,
-                        investigation_id=investigation_id,
-                        fallback_type=fb_type,
-                        fallback_reason=fb_reason,
-                        partial_tool_results={"completed_tools": collected_tool_metadata}
-                        if collected_tool_metadata
-                        else None,
-                        detected_injections=detected_injections,
-                    )
-                ]
-            }
-        except (ConnectionRefusedError, OSError, RuntimeError) as exc:
-            return {
-                "findings": [
-                    _make_fallback_finding(
-                        specialist_type=specialist_type,
-                        investigation_id=investigation_id,
-                        fallback_type=FALLBACK_LLM_CONNECTION_ERROR,
-                        fallback_reason=f"LLM communication failed: {type(exc).__name__}: {exc}",
-                        partial_tool_results={"completed_tools": collected_tool_metadata}
-                        if collected_tool_metadata
-                        else None,
-                        detected_injections=detected_injections,
-                    )
-                ]
-            }
+        except Exception as exc:
+            return _handle_call_error(exc, "tool cap final synthesis")
 
     # Step 3: Schema validation and retry loop (up to MAX_SCHEMA_RETRIES)
     finding, validation_error = _validate_and_build_finding(
@@ -397,37 +443,37 @@ def _run_specialist(
     retry_count = 0
     while finding is None and retry_count < MAX_SCHEMA_RETRIES:
         retry_count += 1
-        if deadline.expired:
+        if inv_deadline.expired or deadline.expired:
+            reason = (
+                f"Investigation deadline of {INVESTIGATION_DEADLINE_SECONDS}s exceeded"
+                if inv_deadline.expired
+                else f"Specialist deadline of {SPECIALIST_DEADLINE_SECONDS}s exceeded"
+            )
             return {
                 "findings": [
                     _make_fallback_finding(
                         specialist_type=specialist_type,
                         investigation_id=investigation_id,
                         fallback_type=FALLBACK_DEADLINE_EXCEEDED,
-                        fallback_reason=(
-                            f"Specialist deadline of {SPECIALIST_DEADLINE_SECONDS}s exceeded "
-                            f"during retry {retry_count}"
-                        ),
+                        fallback_reason=f"{reason} during retry {retry_count}",
                         partial_tool_results={"completed_tools": collected_tool_metadata}
                         if collected_tool_metadata
                         else None,
                         detected_injections=detected_injections,
                     )
-                ]
+                ],
+                "transport_retries": node_retry_records,
             }
 
-        call_timeout = min(LLM_CALL_TIMEOUT_SECONDS, deadline.remaining)
         messages.append(
             {"role": "user", "content": build_corrective_prompt(validation_error)}
         )
 
         try:
-            retry_response = call_ollama_chat(
-                messages=messages,
+            retry_response = _call_with_transport_retry(
+                call_messages=messages,
                 tools=None,
                 format_json=True,
-                timeout=call_timeout,
-                num_predict=384,
                 caller=f"{specialist_type}_retry_{retry_count}",
             )
             retry_content = retry_response.get("message", {}).get("content", "")
@@ -437,42 +483,8 @@ def _run_specialist(
                 investigation_id,
                 detected_injections=detected_injections,
             )
-        except (socket.timeout, TimeoutError):
-            if deadline.expired:
-                fb_type = FALLBACK_DEADLINE_EXCEEDED
-                fb_reason = f"Specialist deadline of {SPECIALIST_DEADLINE_SECONDS}s exceeded"
-            else:
-                fb_type = FALLBACK_LLM_CALL_TIMEOUT
-                fb_reason = f"Retry LLM call timed out after {call_timeout:.0f}s"
-            return {
-                "findings": [
-                    _make_fallback_finding(
-                        specialist_type=specialist_type,
-                        investigation_id=investigation_id,
-                        fallback_type=fb_type,
-                        fallback_reason=fb_reason,
-                        partial_tool_results={"completed_tools": collected_tool_metadata}
-                        if collected_tool_metadata
-                        else None,
-                        detected_injections=detected_injections,
-                    )
-                ]
-            }
-        except (ConnectionRefusedError, OSError, RuntimeError) as exc:
-            return {
-                "findings": [
-                    _make_fallback_finding(
-                        specialist_type=specialist_type,
-                        investigation_id=investigation_id,
-                        fallback_type=FALLBACK_LLM_CONNECTION_ERROR,
-                        fallback_reason=f"LLM communication failed on retry: {type(exc).__name__}: {exc}",
-                        partial_tool_results={"completed_tools": collected_tool_metadata}
-                        if collected_tool_metadata
-                        else None,
-                        detected_injections=detected_injections,
-                    )
-                ]
-            }
+        except Exception as exc:
+            return _handle_call_error(exc, f"schema corrective retry {retry_count}")
 
     # Step 4: Final resolution
     if finding is None:
@@ -493,11 +505,15 @@ def _run_specialist(
                     else None,
                     detected_injections=detected_injections,
                 )
-            ]
+            ],
+            "transport_retries": node_retry_records,
         }
 
     # Successfully validated normal finding (actual confidence, no fallback_type)
-    return {"findings": [finding]}
+    return {
+        "findings": [finding],
+        "transport_retries": node_retry_records,
+    }
 
 
 def phishing_analyst_node(state: SecOpsInvestigationState) -> dict[str, Any]:

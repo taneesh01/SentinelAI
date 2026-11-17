@@ -59,37 +59,38 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
   const getEventIcon = (eventType: string) => {
     switch (eventType) {
       case 'INVESTIGATION_STARTED':
-        return <Play className="w-3.5 h-3.5 text-[#C4E36C]" />;
+        return <Play className="w-3.5 h-3.5 text-[#E11D48]" />;
       case 'RISK_ASSESSED':
-        return <ShieldAlert className="w-3.5 h-3.5 text-[#E9A34A]" />;
+        return <ShieldAlert className="w-3.5 h-3.5 text-[#B88AE2]" />;
       case 'PLAN_VALIDATED':
-        return <CheckSquare className="w-3.5 h-3.5 text-[#8CB8D8]" />;
+        return <CheckSquare className="w-3.5 h-3.5 text-[#E2E8F0]" />;
       case 'APPROVAL_REQUESTED':
-        return <Clock className="w-3.5 h-3.5 text-[#E9A34A]" />;
+        return <Clock className="w-3.5 h-3.5 text-[#D8CF84]" />;
       case 'APPROVAL_GRANTED':
-        return <CheckCircle className="w-3.5 h-3.5 text-[#68B99A]" />;
+        return <CheckCircle className="w-3.5 h-3.5 text-[#E2E8F0]" />;
       case 'EXECUTION_STARTED':
       case 'ACTION_DISPATCH_STARTED':
-        return <Terminal className="w-3.5 h-3.5 text-[#8CB8D8]" />;
+        return <Terminal className="w-3.5 h-3.5 text-[#B88AE2]" />;
       case 'ACTION_EXECUTED':
       case 'ACTION_VERIFIED':
       case 'EXECUTION_COMPLETED':
-        return <CheckCircle className="w-3.5 h-3.5 text-[#68B99A]" />;
+        return <CheckCircle className="w-3.5 h-3.5 text-[#E2E8F0]" />;
+      case 'PLAN_BLOCKED':
+        return <AlertOctagon className="w-3.5 h-3.5 text-[#B0A2C7]" />;
       case 'APPROVAL_DENIED':
       case 'EXECUTION_DENIED':
-      case 'PLAN_BLOCKED':
       case 'ACTION_FAILED':
       case 'ACTION_VERIFICATION_MISMATCH':
-        return <AlertOctagon className="w-3.5 h-3.5 text-[#F06464]" />;
+        return <AlertOctagon className="w-3.5 h-3.5 text-[#F16B7A]" />;
       default:
-        return <FileText className="w-3.5 h-3.5 text-[#A0AA9F]" />;
+        return <FileText className="w-3.5 h-3.5 text-[#9CA3AF]" />;
     }
   };
 
   if (showLoading) {
     return (
-      <div className="py-12 text-center text-xs font-mono text-[#A0AA9F] flex flex-col items-center justify-center gap-2">
-        <div className="w-5 h-5 border-2 border-[#C4E36C] border-t-transparent rounded-full animate-spin" />
+      <div className="py-12 text-center text-xs font-mono text-[#9CA3AF] flex flex-col items-center justify-center gap-2">
+        <div className="w-5 h-5 border-2 border-[#E11D48] border-t-transparent rounded-full animate-spin" />
         <span>Streaming cryptographic audit sequence...</span>
       </div>
     );
@@ -97,7 +98,7 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
 
   if (events.length === 0) {
     return (
-      <div className="py-8 text-center text-xs font-mono text-[#6C776B] bg-[#111512] border border-[#394339] rounded-[3px] p-4">
+      <div className="py-8 text-center text-xs font-mono text-[#717684] bg-[#121315] border border-[#383D47] rounded-[3px] p-4">
         No cryptographic audit ledger events logged yet.
       </div>
     );
@@ -112,20 +113,20 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
         return (
           <div
             key={ev.event_id}
-            className="rounded-[3px] border border-[#394339] bg-[#191F1A] hover:bg-[#222B23] transition-colors overflow-hidden"
+            className="rounded-[3px] border border-[#383D47] bg-[#181A1E] hover:bg-[#202328] transition-colors overflow-hidden"
           >
             <div
               className="p-3 flex items-start justify-between gap-3 cursor-pointer"
               onClick={() => setExpandedEventId(isExpanded ? null : ev.event_id)}
             >
               <div className="flex items-start gap-2.5 min-w-0">
-                <div className="p-1 rounded-[2px] bg-[#111512] border border-[#394339] shrink-0 mt-0.5">
+                <div className="p-1 rounded-[2px] bg-[#121315] border border-[#383D47] shrink-0 mt-0.5">
                   {getEventIcon(actionType)}
                 </div>
 
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono text-xs font-semibold text-[#E9EFE3]">
+                    <span className="font-mono text-xs font-semibold text-[#F3F4F6]">
                       {actionType}
                     </span>
 
@@ -138,45 +139,45 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
                             onSelectInvestigation(ev.investigation_id);
                           }
                         }}
-                        className="font-mono text-[11px] text-[#C4E36C] hover:underline"
+                        className="font-mono text-[11px] text-[#E11D48] hover:underline"
                       >
                         {ev.investigation_id}
                       </button>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2 mt-1 text-[11px] font-mono text-[#A0AA9F]">
+                  <div className="flex items-center gap-2 mt-1 text-[11px] font-mono text-[#9CA3AF]">
                     <span>{new Date(ev.timestamp).toLocaleTimeString()}</span>
                     <span>•</span>
-                    <span className="text-[#6C776B]">by</span>
-                    <span className="text-[#E9EFE3]">{ev.actor}</span>
+                    <span className="text-[#717684]">by</span>
+                    <span className="text-[#F3F4F6]">{ev.actor}</span>
                   </div>
                 </div>
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <span className="font-mono text-[10px] text-[#A0AA9F] bg-[#111512] px-1.5 py-0.5 rounded-[2px] border border-[#394339]">
+                <span className="font-mono text-[10px] text-[#9CA3AF] bg-[#121315] px-1.5 py-0.5 rounded-[2px] border border-[#383D47]">
                   #{ev.sequence_number ?? ev.event_id.slice(0, 6)}
                 </span>
                 {isExpanded ? (
-                  <ChevronDown className="w-3.5 h-3.5 text-[#C4E36C]" />
+                  <ChevronDown className="w-3.5 h-3.5 text-[#E11D48]" />
                 ) : (
-                  <ChevronRight className="w-3.5 h-3.5 text-[#A0AA9F]" />
+                  <ChevronRight className="w-3.5 h-3.5 text-[#9CA3AF]" />
                 )}
               </div>
             </div>
 
             {/* Expandable Forensic Payload */}
             {isExpanded && (
-              <div className="p-3 border-t border-[#394339] bg-[#111512] space-y-2">
+              <div className="p-3 border-t border-[#383D47] bg-[#121315] space-y-2">
                 <div className="text-[11px] font-mono space-y-1">
                   <div className="flex justify-between">
-                    <span className="text-[#A0AA9F]">Payload Hash:</span>
-                    <span className="text-[#8CB8D8] truncate max-w-xs">{ev.current_hash || 'N/A'}</span>
+                    <span className="text-[#9CA3AF]">Payload Hash:</span>
+                    <span className="text-[#94A3B8] truncate max-w-xs">{ev.current_hash || 'N/A'}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-[#A0AA9F]">Previous Hash:</span>
-                    <span className="text-[#6C776B] truncate max-w-xs">{ev.previous_hash || 'GENESIS'}</span>
+                    <span className="text-[#9CA3AF]">Previous Hash:</span>
+                    <span className="text-[#717684] truncate max-w-xs">{ev.previous_hash || 'GENESIS'}</span>
                   </div>
                 </div>
 

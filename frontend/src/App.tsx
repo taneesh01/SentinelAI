@@ -53,9 +53,9 @@ export const AppContent: React.FC = () => {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-[#111512] flex items-center justify-center text-[#A0AA9F]">
+      <div className="min-h-screen bg-[#121315] flex items-center justify-center text-[#9CA3AF]">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-6 h-6 border-2 border-[#C4E36C] border-t-transparent rounded-full animate-spin" />
+          <div className="w-6 h-6 border-2 border-[#E11D48] border-t-transparent rounded-full animate-spin" />
           <span className="text-xs font-mono">Authenticating Operator Session...</span>
         </div>
       </div>
@@ -67,7 +67,7 @@ export const AppContent: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#111512] text-[#E9EFE3] flex flex-col font-sans selection:bg-[#C4E36C]/25 selection:text-[#E9EFE3] relative">
+    <div className="min-h-screen bg-[#121315] text-[#F3F4F6] flex flex-col font-sans selection:bg-[#E11D48]/25 selection:text-[#F3F4F6] relative">
       {/* Top SOC Navbar */}
       <Navbar
         currentTab={currentTab}

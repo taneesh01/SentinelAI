@@ -30,6 +30,14 @@ from backend.app.execution import consumption
 
 from backend.app.core.config import get_settings
 from backend.app.llm.client import call_ollama_chat
+from backend.app.llm.retry import (
+    execute_with_retry,
+    get_investigation_retry_tracker,
+)
+from backend.app.llm.timeout import (
+    INVESTIGATION_DEADLINE_SECONDS,
+    InvestigationDeadlineTracker,
+)
 from backend.app.policy.schemas import AssetInventorySnapshot, PolicyConfig
 from backend.app.policy.canonicalize import canonical_hash
 from backend.app.policy.validator import (
@@ -39,6 +47,7 @@ from backend.app.policy.validator import (
     VALIDATOR_CONFIG_VERSION,
 )
 from backend.app.response.planner import (
+    PLANNER_RESPONSE_JSON_SCHEMA,
     build_planner_prompt,
     extract_json_text,
 )
@@ -74,6 +83,12 @@ def response_planner_node(state: dict[str, Any]) -> dict[str, Any]:
     not a silent fallback to an empty validated plan.
     """
     investigation_id = state.get("investigation_id", "unknown")
+    if investigation_id and investigation_id != "unknown":
+        try:
+            from backend.app.observability.context import set_investigation_id
+            set_investigation_id(investigation_id)
+        except Exception:
+            pass
     risk_assessment = state.get("risk_assessment")
     correlated_evidence = state.get("correlated_evidence")
     synthesis = state.get("synthesis")
@@ -84,6 +99,19 @@ def response_planner_node(state: dict[str, Any]) -> dict[str, Any]:
             "response_plan": None,
             "validation_result": None,
         }
+
+    # Phase 14.3.3: Investigation deadline and shared transport retry accounting
+    inv_deadline = InvestigationDeadlineTracker(
+        start_utc=state.get("investigation_start_utc"),
+        deadline_utc=state.get("investigation_deadline_utc"),
+        deadline_seconds=INVESTIGATION_DEADLINE_SECONDS,
+    )
+    existing_retries = state.get("transport_retries") or []
+    retry_tracker = get_investigation_retry_tracker(
+        investigation_id,
+        initial_retries=len(existing_retries),
+    )
+    planner_retry_records: list[dict[str, Any]] = []
 
     # Build planner prompts
     synthesis_summary = ""
@@ -106,20 +134,34 @@ def response_planner_node(state: dict[str, Any]) -> dict[str, Any]:
             synthesis_summary=synthesis_summary,
         )
 
-        # Invoke LLM planner
+        # Invoke LLM planner with bounded transport retries and investigation deadline
         try:
             messages = [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ]
-            response = call_ollama_chat(
-                messages=messages,
-                format_json=True,
+
+            def planner_op(rem_time: float) -> dict[str, Any]:
+                call_to = min(120.0, rem_time)
+                return call_ollama_chat(
+                    messages=messages,
+                    format_json=True,
+                    format_schema=PLANNER_RESPONSE_JSON_SCHEMA,
+                    timeout=call_to,
+                    caller="response_planner",
+                )
+
+            response, records = execute_with_retry(
+                operation=planner_op,
                 caller="response_planner",
+                investigation_id=investigation_id,
+                investigation_deadline_tracker=inv_deadline,
+                retry_tracker=retry_tracker,
             )
+            planner_retry_records.extend(records)
             raw_response = response.get("message", {}).get("content", "{}")
         except Exception:
-            # LLM failure → empty safe plan (will validate as VALIDATED with 0 actions)
+            # LLM failure (or retry/deadline exhaustion) → empty safe plan (validates as VALIDATED with 0 actions)
             raw_response = json.dumps({
                 "investigation_id": investigation_id,
                 "actions": [],
@@ -227,4 +269,5 @@ def response_planner_node(state: dict[str, Any]) -> dict[str, Any]:
     return {
         "response_plan": plan,
         "validation_result": validation_result,
+        "transport_retries": planner_retry_records,
     }

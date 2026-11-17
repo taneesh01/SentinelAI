@@ -132,6 +132,18 @@ def _sync_resume_graph_worker(
         finally:
             conn.close()
 
+        try:
+            from backend.app.observability.metrics import (
+                APPROVAL_REQUESTS_TOTAL,
+                EXECUTIONS_TOTAL,
+            )
+            dec_lbl = "approved" if approval_input.decision.upper() == "APPROVED" else "rejected"
+            APPROVAL_REQUESTS_TOTAL.inc(labels={"decision": dec_lbl})
+            out_lbl = "completed" if final_status == "COMPLETED" else "rejected"
+            EXECUTIONS_TOTAL.inc(labels={"outcome": out_lbl})
+        except Exception:
+            pass
+
         return {
             "investigation_id": investigation_id,
             "status": final_status,
@@ -161,6 +173,11 @@ def _sync_resume_graph_worker(
                 completed_at=completed_at,
             )
             conn.commit()
+            try:
+                from backend.app.observability.metrics import EXECUTIONS_TOTAL
+                EXECUTIONS_TOTAL.inc(labels={"outcome": "failed"})
+            except Exception:
+                pass
         except Exception:
             conn.rollback()
             raise

@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime, timezone
 import json
+import time
 from typing import Any
 import uuid
 
@@ -22,6 +23,7 @@ from backend.app.auth.dependencies import require_permission
 from backend.app.auth.rate_limiter import enforce_investigation_rate_limit
 from backend.app.auth.schemas import Permission, UserRecord
 from backend.app.core.config import get_settings
+from backend.app.execution.admission import get_admission_controller
 from backend.app.execution.ownership import (
     get_investigation_lock,
     is_shutting_down,
@@ -255,6 +257,7 @@ async def _handle_investigation_trigger(
     _validate_raw_payload_size(payload.raw_payload)
 
     inv_id = payload.investigation_id or str(uuid.uuid4())
+    admission_controller = get_admission_controller()
     inv_lock = get_investigation_lock(inv_id)
 
     if inv_lock.locked() or is_worker_active(inv_id):
@@ -263,79 +266,117 @@ async def _handle_investigation_trigger(
             detail="INVESTIGATION_EXECUTION_IN_PROGRESS: An execution is already running for this investigation.",
         )
 
-    await inv_lock.acquire()
-    register_worker_start(inv_id)
-    try:
-        initial_state = {
-            "investigation_id": inv_id,
-            "event_type": payload.event_type,
-            "raw_payload": payload.raw_payload,
-        }
-        config = {"configurable": {"thread_id": inv_id}}
-
-        def _sync_worker():
-            try:
-                return _run_initial_investigation_sync(initial_state, config)
-            finally:
-                register_worker_done(inv_id)
-
-        # Execute synchronously in worker thread to avoid blocking event loop
-        try:
-            result = await asyncio.to_thread(_sync_worker)
-        except Exception as e:
-            # Execution failure: record failed investigation in registry (§F12-S2-05)
-            _record_failed_investigation_in_registry(
-                inv_id=inv_id,
-                event_type=payload.event_type,
-                error=e,
+    async with admission_controller.admit(inv_id):
+        if inv_lock.locked() or is_worker_active(inv_id):
+            raise HTTPException(
+                status_code=http_status.HTTP_409_CONFLICT,
+                detail="INVESTIGATION_EXECUTION_IN_PROGRESS: An execution is already running for this investigation.",
             )
-            raise
 
-        is_pending = result["next"] == ("approval_gate",)
-        findings = result["values"].get("findings", [])
-        risk_assessment = result["values"].get("risk_assessment")
-        risk_level = getattr(risk_assessment, "risk_level", None)
-        if isinstance(risk_assessment, dict):
-            risk_level = risk_assessment.get("risk_level")
+        await inv_lock.acquire()
+        register_worker_start(inv_id)
+        start_mono = time.monotonic()
+        try:
+            from backend.app.observability.metrics import INVESTIGATIONS_STARTED_TOTAL
+            INVESTIGATIONS_STARTED_TOTAL.inc()
+        except Exception:
+            pass
+        try:
+            initial_state = {
+                "investigation_id": inv_id,
+                "event_type": payload.event_type,
+                "raw_payload": payload.raw_payload,
+            }
+            config = {"configurable": {"thread_id": inv_id}}
 
-        is_inconclusive = False
-        if risk_level == "unassessed":
-            is_inconclusive = True
-        elif result["values"].get("status") == "inconclusive":
-            is_inconclusive = True
-        elif findings and all("fallback_type" in (getattr(f, "details", {}) if hasattr(f, "details") else f.get("details", {})) for f in findings):
-            is_inconclusive = True
+            def _sync_worker():
+                try:
+                    return _run_initial_investigation_sync(initial_state, config)
+                finally:
+                    register_worker_done(inv_id)
 
-        if is_pending:
-            inv_status = "pending_approval"
-        elif is_inconclusive:
-            inv_status = "inconclusive"
-        else:
-            inv_status = "completed"
+            # Execute synchronously in worker thread to avoid blocking event loop
+            try:
+                result = await asyncio.to_thread(_sync_worker)
+            except Exception as e:
+                # Execution failure: record failed investigation in registry (§F12-S2-05)
+                try:
+                    from backend.app.observability.metrics import (
+                        INVESTIGATION_DURATION_SECONDS,
+                        INVESTIGATIONS_COMPLETED_TOTAL,
+                    )
+                    INVESTIGATIONS_COMPLETED_TOTAL.inc(labels={"outcome": "failed"})
+                    INVESTIGATION_DURATION_SECONDS.observe(time.monotonic() - start_mono)
+                except Exception:
+                    pass
+                _record_failed_investigation_in_registry(
+                    inv_id=inv_id,
+                    event_type=payload.event_type,
+                    error=e,
+                )
+                raise
 
-        response_data = {
-            "investigation_id": inv_id,
-            "status": inv_status,
-            "next": list(result["next"]),
-            "next_nodes": list(result["next"]),
-            "values": {
-                k: v for k, v in result["values"].items() if k not in ("audit_recorder",)
-            },
-        }
+            is_pending = result["next"] == ("approval_gate",)
+            findings = result["values"].get("findings", [])
+            risk_assessment = result["values"].get("risk_assessment")
+            risk_level = getattr(risk_assessment, "risk_level", None)
+            if isinstance(risk_assessment, dict):
+                risk_level = risk_assessment.get("risk_level")
 
-        # Authoritative registry recording
-        _record_investigation_in_registry(
-            inv_id,
-            payload.event_type,
-            is_pending,
-            result["values"],
-            is_test=payload.is_test,
-        )
+            is_inconclusive = False
+            if risk_level == "unassessed":
+                is_inconclusive = True
+            elif result["values"].get("status") == "inconclusive":
+                is_inconclusive = True
+            elif findings and all("fallback_type" in (getattr(f, "details", {}) if hasattr(f, "details") else f.get("details", {})) for f in findings):
+                is_inconclusive = True
 
-        return response_data
-    finally:
-        await wait_for_worker_disengage(inv_id)
-        inv_lock.release()
+            has_fallbacks = any(
+                "fallback_type" in (getattr(f, "details", {}) if hasattr(f, "details") else f.get("details", {}))
+                for f in findings
+            )
+
+            if is_pending:
+                inv_status = "pending_approval"
+            elif is_inconclusive:
+                inv_status = "inconclusive"
+            else:
+                inv_status = "completed"
+
+            try:
+                from backend.app.observability.metrics import (
+                    INVESTIGATION_DURATION_SECONDS,
+                    INVESTIGATIONS_COMPLETED_TOTAL,
+                )
+                out_lbl = "inconclusive" if is_inconclusive else ("degraded" if has_fallbacks else "completed")
+                INVESTIGATIONS_COMPLETED_TOTAL.inc(labels={"outcome": out_lbl})
+                INVESTIGATION_DURATION_SECONDS.observe(time.monotonic() - start_mono)
+            except Exception:
+                pass
+
+            response_data = {
+                "investigation_id": inv_id,
+                "status": inv_status,
+                "next": list(result["next"]),
+                "next_nodes": list(result["next"]),
+                "values": {
+                    k: v for k, v in result["values"].items() if k not in ("audit_recorder",)
+                },
+            }
+
+            # Authoritative registry recording
+            _record_investigation_in_registry(
+                inv_id,
+                payload.event_type,
+                is_pending,
+                result["values"],
+                is_test=payload.is_test,
+            )
+
+            return response_data
+        finally:
+            await wait_for_worker_disengage(inv_id)
+            inv_lock.release()
 
 
 @router.post("/investigations", status_code=http_status.HTTP_200_OK)

@@ -13,7 +13,7 @@ Phase 10 §4, §8.1:
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from backend.app.audit.recorder import AuditRecorder
@@ -23,6 +23,7 @@ from backend.app.audit.schemas import (
 )
 from backend.app.audit.store import AuditStore
 from backend.app.execution import consumption
+from backend.app.llm.timeout import INVESTIGATION_DEADLINE_SECONDS
 from backend.app.state.schemas import (
     SecOpsInvestigationState,
     SpecialistType,
@@ -52,6 +53,12 @@ def supervisor_node(state: SecOpsInvestigationState) -> dict[str, Any]:
     and records INVESTIGATION_STARTED audit event.
     """
     investigation_id = state.get("investigation_id", "unknown")
+    if investigation_id and investigation_id != "unknown":
+        try:
+            from backend.app.observability.context import set_investigation_id
+            set_investigation_id(investigation_id)
+        except Exception:
+            pass
     event_type = state.get("event_type", "unknown").lower()
     raw_payload = state.get("raw_payload", {})
 
@@ -110,9 +117,19 @@ def supervisor_node(state: SecOpsInvestigationState) -> dict[str, Any]:
         ),
     )
 
+    # Phase 14.3.3: Initialize end-to-end investigation deadline upon admission
+    start_utc = state.get("investigation_start_utc")
+    deadline_utc = state.get("investigation_deadline_utc")
+    if not start_utc or not deadline_utc:
+        now_dt = datetime.now(timezone.utc)
+        start_utc = start_utc or now_dt.isoformat()
+        deadline_utc = deadline_utc or (now_dt + timedelta(seconds=INVESTIGATION_DEADLINE_SECONDS)).isoformat()
+
     return {
         "triage": triage_decision,
         "status": "triaged",
+        "investigation_start_utc": start_utc,
+        "investigation_deadline_utc": deadline_utc,
     }
 
 
